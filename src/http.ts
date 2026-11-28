@@ -58,6 +58,10 @@ export class HttpClient {
         if (attempt >= this.config.maxRetries || !(error instanceof StakPassError)) {
             return undefined;
         }
+        // The waiting room paces its own retries: QueueResource waits as the answer asks.
+        if (error.code.startsWith('WAITING_ROOM_')) {
+            return undefined;
+        }
         if (error.status === TOO_MANY_REQUESTS) {
             const seconds = error.retryAfter ?? 1;
 

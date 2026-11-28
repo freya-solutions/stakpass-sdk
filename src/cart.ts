@@ -1,6 +1,7 @@
 import {
     MAX_ORDER_LINE_QUANTITY,
     MAX_ORDER_TICKETS,
+    MAX_RESERVED_TICKETS_PER_ORDER,
     type PackLine,
     type PartnerPack,
     type PartnerTicket,
@@ -20,6 +21,7 @@ export type CartIssueCode =
     | 'SALES_CLOSED'
     | 'INSUFFICIENT_STOCK'
     | 'TOO_MANY_TICKETS'
+    | 'TOO_MANY_RESERVED_TICKETS'
     | 'EMPTY';
 
 export interface CartIssue {
@@ -119,6 +121,29 @@ export class Cart {
         return count;
     }
 
+    /**
+     * Tickets the order would hold while unpaid: those of ticket types and packs with a limited
+     * quantity, packs expanded. At most `MAX_RESERVED_TICKETS_PER_ORDER`.
+     */
+    reservedTicketCount(catalog: Catalog) {
+        const capped = (ticketId: string) =>
+            (catalog.tickets.find((candidate) => candidate.id === ticketId)?.capacity ?? null) !==
+            null;
+        let count = 0;
+        for (const [ticketId, quantity] of this.tickets) {
+            count += capped(ticketId) ? quantity : 0;
+        }
+        for (const [packId, quantity] of this.packs) {
+            const pack = catalog.packs?.find((candidate) => candidate.id === packId);
+            for (const item of pack?.items ?? []) {
+                count +=
+                    pack?.capacity !== null || capped(item.ticketId) ? item.quantity * quantity : 0;
+            }
+        }
+
+        return count;
+    }
+
     /** Indicative amounts before fees. Unknown ids count for 0: `validate` reports them. */
     totals(
         catalog: Catalog,
@@ -161,6 +186,9 @@ export class Cart {
         if (this.ticketCount(catalog) > MAX_ORDER_TICKETS) {
             issues.push({ code: 'TOO_MANY_TICKETS' });
         }
+        if (this.reservedTicketCount(catalog) > MAX_RESERVED_TICKETS_PER_ORDER) {
+            issues.push({ code: 'TOO_MANY_RESERVED_TICKETS' });
+        }
 
         return issues;
     }
@@ -169,7 +197,14 @@ export class Cart {
         missing: 'TICKET_NOT_FOUND' | 'PACK_NOT_FOUND',
         id: string,
         quantity: number,
-        entry: { capacity: number | null; soldCount: number; salesOpen?: boolean } | undefined,
+        entry:
+            | {
+                  capacity: number | null;
+                  soldCount: number;
+                  reservedCount?: number;
+                  salesOpen?: boolean;
+              }
+            | undefined,
     ): Array<CartIssue> {
         if (!entry) {
             return [{ code: missing, id }];
@@ -181,7 +216,10 @@ export class Cart {
         if (entry.salesOpen === false) {
             issues.push({ code: 'SALES_CLOSED', id });
         }
-        if (entry.capacity !== null && entry.capacity - entry.soldCount < quantity) {
+        if (
+            entry.capacity !== null &&
+            entry.capacity - entry.soldCount - (entry.reservedCount ?? 0) < quantity
+        ) {
             issues.push({ code: 'INSUFFICIENT_STOCK', id });
         }
 

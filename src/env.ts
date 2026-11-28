@@ -1,3 +1,5 @@
+import { SDK_ERROR, StakPassError } from './errors';
+
 export const PUBLISHABLE_KEY_PREFIX = 'spk_pub_';
 export const SECRET_KEY_PREFIX = 'spk_live_';
 
@@ -47,10 +49,12 @@ export function randomId() {
     return Array.from(bytes, (byte) => byte.toString(HEX_RADIX).padStart(2, '0')).join('');
 }
 
+/** Rejects with `ABORTED` once `signal` aborts. */
 export function sleep(ms: number, signal?: AbortSignal) {
+    const aborted = () => new StakPassError(SDK_ERROR.ABORTED, 0, 'Stopped while waiting');
     return new Promise<void>((resolve, reject) => {
         if (signal?.aborted) {
-            reject(signal.reason);
+            reject(aborted());
             return;
         }
         const timer = setTimeout(() => {
@@ -59,7 +63,7 @@ export function sleep(ms: number, signal?: AbortSignal) {
         }, ms);
         const onAbort = () => {
             clearTimeout(timer);
-            reject(signal?.reason);
+            reject(aborted());
         };
         signal?.addEventListener('abort', onAbort, { once: true });
     });

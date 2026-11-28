@@ -39,6 +39,20 @@ export const ORDER = {
     paidAt: null,
     createdAt: '2026-10-21T00:00:00.000Z',
     items: [],
+    holdExpiresAt: '2026-10-21T00:15:00.000Z',
+    pendingRefund: false,
+};
+
+/** A waiting-room answer: the turn has come, or the key's orders are not checked yet. */
+export const ADMITTED = {
+    body: {
+        status: 'ADMITTED',
+        enforced: false,
+        token: 'wr_token',
+        pollAfterSeconds: 5,
+        tickets: [],
+        packs: [],
+    },
 };
 
 /** Pretends the code runs in a page, as `isBrowser` sees it. */

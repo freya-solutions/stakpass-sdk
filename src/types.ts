@@ -1,3 +1,5 @@
+import type { QueueCallbacks } from './queue';
+
 export type EventStatus = 'DRAFTED' | 'PUBLISHED' | 'ENDED' | 'ARCHIVED';
 export type EventType = 'LIVE' | 'ONLINE';
 export type TicketType = 'NORMAL' | 'GUEST';
@@ -5,18 +7,25 @@ export type DiscountType = 'FIXED' | 'PERCENTAGE';
 export type PaymentProvider = 'CASH' | 'STRIPE' | 'KKIAPAY' | 'FEDAPAY' | 'PAYDUNYA';
 /** Providers a partner site can start a payment with. */
 export type OnlinePaymentProvider = Extract<PaymentProvider, 'KKIAPAY' | 'STRIPE'>;
-export type OrderStatus = 'INIT' | 'PENDING' | 'PAID' | 'REFUND' | 'CANCELLED';
+export type OrderStatus = 'INIT' | 'PENDING' | 'PAID' | 'REFUND' | 'CANCELLED' | 'EXPIRED';
 export type UserTicketStatus = 'UNVERIFIED' | 'VERIFIED' | 'REVOKED' | 'USED';
 
 export const SHARE_PLATFORMS = ['LINK', 'WHATSAPP', 'TWITTER', 'FACEBOOK'] as const;
 export type SharePlatform = (typeof SHARE_PLATFORMS)[number];
 
 /** Statuses an order never leaves: stop polling once it reaches one. */
-export const FINAL_ORDER_STATUSES: ReadonlyArray<OrderStatus> = ['PAID', 'REFUND', 'CANCELLED'];
+export const FINAL_ORDER_STATUSES: ReadonlyArray<OrderStatus> = [
+    'PAID',
+    'REFUND',
+    'CANCELLED',
+    'EXPIRED',
+];
 
 /** Backend limits, used to validate a cart before it is sent. */
 export const MAX_ORDER_LINE_QUANTITY = 100;
 export const MAX_ORDER_TICKETS = 200;
+/** Tickets an unpaid order may hold on ticket types and packs with a limited quantity. */
+export const MAX_RESERVED_TICKETS_PER_ORDER = 20;
 
 export interface PartnerEvent {
     id: string;
@@ -45,6 +54,8 @@ export interface PartnerTicket {
     price: number;
     capacity: number | null;
     soldCount: number;
+    /** Held by unpaid orders. Left for sale: `capacity - soldCount - reservedCount`. */
+    reservedCount: number;
     type: TicketType;
     /** False when the ticket is listed but cannot be bought now. */
     salesOpen: boolean;
@@ -57,6 +68,8 @@ export interface PartnerPack {
     price: number;
     capacity: number | null;
     soldCount: number;
+    /** Held by unpaid orders. Left for sale: `capacity - soldCount - reservedCount`. */
+    reservedCount: number;
     items: Array<{ id: string; quantity: number; ticketId: string }>;
 }
 
@@ -149,6 +162,13 @@ export interface PartnerOrder {
     items: Array<OrderItem>;
     /** `null` when the event has no form. */
     attendeeFormAnswers: AttendeeFormAnswers | null;
+    /**
+     * Until when the tickets of an unpaid order are held. Each `pay` pushes it 15 minutes later, up
+     * to 45 minutes after creation; then the order becomes `EXPIRED`.
+     */
+    holdExpiresAt: string | null;
+    /** A payment arrived after the order expired or was cancelled: it will be refunded. */
+    pendingRefund: boolean;
     /** Only in the answer to `orders.create` with a publishable key, and only once. */
     accessToken?: string;
 }
@@ -273,9 +293,11 @@ export interface OrderCallOptions extends CallOptions {
     orderToken?: string;
 }
 
-export interface CreateOrderOptions extends CallOptions {
+export interface CreateOrderOptions extends CallOptions, QueueCallbacks {
     /** Secret keys only: defaults to a generated key, which makes retries safe. */
     idempotencyKey?: string;
+    /** Secret keys only: the waiting-room token the buyer's page got from `queue.token()`. */
+    waitingRoomToken?: string;
 }
 
 export interface PollOptions extends OrderCallOptions {
