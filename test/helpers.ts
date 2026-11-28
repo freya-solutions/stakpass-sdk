@@ -52,3 +52,37 @@ export function pretendBrowser(extra: Record<string, unknown> = {}) {
         scope.document = undefined;
     };
 }
+
+/** A Web Storage kept in a Map; `blocked` makes every write throw, as a full or denied store does. */
+export class MemoryStorage implements Storage {
+    private readonly items = new Map<string, string>();
+
+    constructor(private readonly blocked = false) {}
+
+    get length() {
+        return this.items.size;
+    }
+
+    key(index: number) {
+        return [...this.items.keys()][index] ?? null;
+    }
+
+    getItem(key: string) {
+        return this.items.get(key) ?? null;
+    }
+
+    setItem(key: string, value: string) {
+        if (this.blocked) {
+            throw new Error('QuotaExceededError');
+        }
+        this.items.set(key, value);
+    }
+
+    removeItem(key: string) {
+        this.items.delete(key);
+    }
+
+    clear() {
+        this.items.clear();
+    }
+}

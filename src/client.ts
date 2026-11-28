@@ -30,6 +30,8 @@ export interface StakPassConfig {
     maxRetries?: number;
     /** Browser keys: count a visit on `init`. Defaults to true. */
     autoTrackView?: boolean;
+    /** Browser keys: how long an order access token stays stored. Defaults to 30 days. */
+    orderTokenTtlMs?: number;
     /** A `fetch` to use instead of the global one. */
     fetch?: typeof fetch;
 }
@@ -105,7 +107,12 @@ export class StakPass {
         this.track = new TrackResource(http);
         const verifications = new VerificationTokenStore();
         this.buyerVerification = new BuyerVerificationResource(http, verifications);
-        this.orders = new OrdersResource(http, mode, new OrderTokenStore(), verifications);
+        this.orders = new OrdersResource(
+            http,
+            mode,
+            new OrderTokenStore(config.orderTokenTtlMs),
+            verifications,
+        );
 
         if (mode === 'browser' && config.autoTrackView !== false) {
             // Statistics must never break the page.

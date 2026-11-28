@@ -48,7 +48,7 @@ export class OrdersResource {
 
     /**
      * Creates an order in `INIT` status. Nothing is reserved until it is paid. With a browser key the
-     * answer carries `accessToken` once; the SDK keeps it for this tab. With a secret key the call is
+     * answer carries `accessToken` once; the SDK keeps it. With a secret key the call is
      * safe to retry: the same idempotency key returns the same order for 24 hours.
      * The buyer's verification token (`buyer.verificationToken`, else the one held for the address)
      * is sent along. A 403 `BUYER_VERIFICATION_INVALID` drops the held token: verify the address
