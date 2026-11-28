@@ -55,12 +55,14 @@ const sp = StakPass.init({
 
 | Méthode | Route | Rôle |
 |---|---|---|
-| `orders.create({ buyer, tickets?, packs?, promoCode?, vendorCode?, attendeeFormAnswers?, language? })` | `POST /orders` | Crée la commande (statut `INIT`, sans stock réservé). Renvoie `accessToken` une seule fois. `language` : `'EN'` ou `'FR'`, omis si absent. `attendeeFormAnswers` (`{ order?, tickets? }`) : `order` = réponses ORDER par id de question ; `tickets` = une entrée `{ ticketId, answers }` par billet émis visé par une question (packs développés, aucune entrée pour un billet non visé). Valeurs : chaîne (TEXT, LONG_TEXT, EMAIL, PHONE, SELECT, DATE `YYYY-MM-DD`), nombre (NUMBER), booléen (CHECKBOX, `true` si obligatoire), tableau (MULTI_SELECT). Rien à envoyer sans formulaire. 400 : `ATTENDEE_FORM_ANSWER_REQUIRED`, `_INVALID`, `_UNKNOWN_FIELD`, `_TICKETS_MISMATCH`. La commande renvoyée porte `attendeeFormAnswers` (valeurs enveloppées `{ label, type, value }`, `null` sans formulaire), aussi dans `orders.list` et `orders.get` |
+| `orders.create({ buyer, tickets?, packs?, promoCode?, vendorCode?, attendeeFormAnswers?, language? })` | `POST /orders` | Crée la commande (statut `INIT`), ses billets sont réservés 15 minutes (`holdExpiresAt`), prolongés de 15 minutes à chaque `pay` dans la limite de 45 minutes après la création ; non payée, elle passe `EXPIRED`. Au plus `MAX_RESERVED_TICKETS_PER_ORDER` billets réservés (`ORDER_TOO_MANY_RESERVED_TICKETS`). En mode navigateur, attend d'abord le tour de l'acheteur dans la file d'attente de l'événement (`onWaiting`, `onPaused`, `onSoldOut`, `onEntryExpired`) jamais renvoyée une fois acceptée, après une erreur réseau ou un timeout (un refus de la file n'a rien créé et est repris, `WAITING_ROOM_BUSY` pendant 2 minutes au plus) ; `WAITING_ROOM_ORDER_IN_PROGRESS` (409) signifie un double envoi sur la même entrée ; en mode serveur, passer le jeton reçu de la page (`waitingRoomToken`). Renvoie `accessToken` une seule fois. `language` : `'EN'` ou `'FR'`, omis si absent. `attendeeFormAnswers` (`{ order?, tickets? }`) : `order` = réponses ORDER par id de question ; `tickets` = une entrée `{ ticketId, answers }` par billet émis visé par une question (packs développés, aucune entrée pour un billet non visé). Valeurs : chaîne (TEXT, LONG_TEXT, EMAIL, PHONE, SELECT, DATE `YYYY-MM-DD`), nombre (NUMBER), booléen (CHECKBOX, `true` si obligatoire), tableau (MULTI_SELECT). Rien à envoyer sans formulaire. 400 : `ATTENDEE_FORM_ANSWER_REQUIRED`, `_INVALID`, `_UNKNOWN_FIELD`, `_TICKETS_MISMATCH`. La commande renvoyée porte `attendeeFormAnswers` (valeurs enveloppées `{ label, type, value }`, `null` sans formulaire), aussi dans `orders.list` et `orders.get` |
 | `orders.get(id)` | `GET /orders/:id` | Statut de la commande |
 | `orders.tickets(id)` | `GET /orders/:id/tickets` | Billets de la commande, disponibles une fois payée |
 | `orders.receipt(id)` | `GET /orders/:id/receipt` | Reçu PDF d'une commande payée, renvoyé en `Blob`. Plan PRO/CUSTOM requis (403 `PLAN_FEATURE_UNAVAILABLE`). Le 404 `ORDER_NOT_FOUND` couvre aussi « pas encore payée » et « mauvais jeton » |
 | `orders.list(params?)` | `GET /orders` | Liste des commandes de l'événement. **Serveur seulement** |
-| `orders.watch(id, callback, opts?)` | `GET /orders/:id` en boucle | Polling avec backoff jusqu'à un statut final (`PAID`, `REFUND`, `CANCELLED`). Renvoie `{ stop, done }`. `waitForPayment` et `waitForTickets` en sont les raccourcis |
+| `orders.cancel(id)` | `POST /orders/:id/cancel` | Annule une commande non payée, ses billets sont remis en vente. 409 `PAYMENT_IN_PROGRESS` dès qu'un paiement a été reçu ou est en cours |
+| `queue.join()` / `queue.waitForTurn(callbacks)` / `queue.rejoin()` / `queue.token()` | `POST` puis `GET /waiting-room` | File d'attente de l'événement, clé publiable seulement. `join` quand l'acheteur commence à acheter, jamais au chargement de la page ; la place est gardée tant que la page interroge, et une interrogation en échec est retentée. Une file saturée (`WAITING_ROOM_BUSY`, `WAITING_ROOM_FULL`, `WAITING_ROOM_TOO_MANY_ENTRIES`) est réinterrogée après son `Retry-After` pendant 2 minutes au plus, puis le dernier refus est levé. `rejoin()` rejoint la file après une place perdue, en gardant la sélection de la page. `token()` donne le jeton à passer au serveur qui crée la commande |
+| `orders.watch(id, callback, opts?)` | `GET /orders/:id` en boucle | Polling avec backoff jusqu'à un statut final (`PAID`, `REFUND`, `CANCELLED`, `EXPIRED`). Renvoie `{ stop, done }`. `waitForPayment` et `waitForTickets` en sont les raccourcis |
 
 Acheteur (`buyer`) : obligatoire. Un compte existant est réutilisé. Un compte non vérifié est repris par code OTP.
 
@@ -91,9 +93,9 @@ Helpers (sous-chemin `@stakpass/sdk/browser`) :
 
 ## 7. Robustesse
 
-- Timeout configurable, `AbortSignal` accepté sur chaque appel.
+- Timeout configurable, `AbortSignal` accepté sur chaque appel ; un appel ou une attente annulé rejette avec `ABORTED`.
 - Retry sur erreur réseau et sur 429 (en respectant `Retry-After`).
-- Pas de retry automatique sur `orders.create` en mode navigateur (pas d'idempotence côté navigateur). En mode serveur, le retry est sûr grâce à l'`Idempotency-Key`.
+- Pas de retry automatique sur `orders.create` en mode navigateur (pas d'idempotence côté navigateur) : une commande acceptée n'est jamais renvoyée. En mode serveur, le retry est sûr grâce à l'`Idempotency-Key`.
 - Erreurs typées : `StakPassError { code, status, message }`. Les codes sont exposés en constantes, par exemple `API_KEY_ORIGIN_NOT_ALLOWED`, `API_KEY_KIND_NOT_ALLOWED`, `API_KEY_NOT_FOUND`, `RATE_LIMITED`, `ORDER_NOT_FOUND`.
 - Une clé révoquée est refusée par le backend en moins de 60 s.
 
@@ -134,7 +136,7 @@ Helpers (sous-chemin `@stakpass/sdk/browser`) :
 Fait : client HTTP (retries, timeout, annulation), ressources, mode navigateur et serveur, token de commande, panier, polling, helpers kkiapay et Stripe, build ESM + CJS + IIFE, 41 tests, README, exemple HTML, release avec bumpp.
 
 Écarts avec le plan initial :
-- Statuts de commande réels : `INIT`, `PENDING`, `PAID`, `REFUND`, `CANCELLED` (pas de `FAILED` ni `EXPIRED`).
+- Statuts de commande réels : `INIT`, `PENDING`, `PAID`, `REFUND`, `CANCELLED`, `EXPIRED` (pas de `FAILED`).
 - Le corps de commande est `tickets` + `packs`, pas `items`.
 - Bundler : tsdown à la place de tsup (tsup 9 ne génère pas les types avec TypeScript 7). Le build IIFE est `dist/stakpass.iife.js`.
 
