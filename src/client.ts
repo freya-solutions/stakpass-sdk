@@ -10,7 +10,8 @@ import { isBrowser, PUBLISHABLE_KEY_PREFIX, SECRET_KEY_PREFIX } from './env';
 import { SDK_ERROR, StakPassError } from './errors';
 import { HttpClient } from './http';
 import { type KeyMode, OrdersResource } from './orders';
-import { OrderTokenStore } from './token-store';
+import { QUEUE_TOKEN_PREFIX, QUEUE_TOKEN_TTL_MS, QueueResource } from './queue';
+import { OrderTokenStore, TokenStore } from './token-store';
 import { TrackResource } from './track';
 
 export const DEFAULT_BASE_URL = 'https://api.stakpass.com';
@@ -81,6 +82,8 @@ export class StakPass {
     readonly attendeeFormFields: AttendeeFormFieldsResource;
     readonly track: TrackResource;
     readonly orders: OrdersResource;
+    /** The event's waiting room. Browser keys: see `QueueResource`. */
+    readonly queue: QueueResource;
     readonly buyerVerification: BuyerVerificationResource;
     /** `browser` for a publishable key, `server` for a secret key. */
     readonly mode: KeyMode;
@@ -107,11 +110,19 @@ export class StakPass {
         this.track = new TrackResource(http);
         const verifications = new VerificationTokenStore();
         this.buyerVerification = new BuyerVerificationResource(http, verifications);
+        this.queue = new QueueResource(
+            http,
+            new TokenStore({ prefix: QUEUE_TOKEN_PREFIX, ttlMs: QUEUE_TOKEN_TTL_MS }),
+            // One entry per site key: a publishable key belongs to one event.
+            key,
+            mode === 'browser',
+        );
         this.orders = new OrdersResource(
             http,
             mode,
             new OrderTokenStore(config.orderTokenTtlMs),
             verifications,
+            this.queue,
         );
 
         if (mode === 'browser' && config.autoTrackView !== false) {

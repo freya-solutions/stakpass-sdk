@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { StakPass } from '../src';
 import { DEFAULT_ORDER_TOKEN_TTL_MS, ORDER_TOKEN_PREFIX, TokenStore } from '../src/token-store';
-import { fakeFetch, MemoryStorage, ORDER, PUBLISHABLE, pretendBrowser } from './helpers';
+import { ADMITTED, fakeFetch, MemoryStorage, ORDER, PUBLISHABLE, pretendBrowser } from './helpers';
 
 const quiet = { autoTrackView: false, maxRetries: 0 };
 const KEY = `${ORDER_TOKEN_PREFIX}order_1`;
@@ -20,7 +20,7 @@ function page(local?: Storage, session?: Storage) {
 
 /** Creates order_1 in one client, then reads it from a second one, as a new tab would. */
 async function tokenSeenByNewClient(config: { orderTokenTtlMs?: number } = {}) {
-    const first = fakeFetch({ status: 201, body: { ...ORDER, accessToken: 'tok_1' } });
+    const first = fakeFetch(ADMITTED, { status: 201, body: { ...ORDER, accessToken: 'tok_1' } });
     await StakPass.init({
         publishableKey: PUBLISHABLE,
         fetch: first.fetch,
@@ -98,6 +98,7 @@ describe('order token storage', () => {
     it('keeps the token in memory without any storage', async () => {
         restore = page();
         const { fetch, calls } = fakeFetch(
+            ADMITTED,
             { status: 201, body: { ...ORDER, accessToken: 'tok_1' } },
             { body: ORDER },
         );
@@ -105,7 +106,7 @@ describe('order token storage', () => {
         await sp.orders.create({ buyer: { email: 'a@b.co', name: 'Ada' } });
         const read = await tokenSeenByNewClient();
         await sp.orders.get('order_1');
-        expect(calls[1]?.init.headers['X-Order-Token']).toBe('tok_1');
+        expect(calls[2]?.init.headers['X-Order-Token']).toBe('tok_1');
         expect(await read()).toBeUndefined();
     });
 

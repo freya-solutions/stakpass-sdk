@@ -17,4 +17,12 @@ export {
 } from './errors';
 export { type KeyMode, type PaymentReturn, parsePaymentReturn } from './orders';
 export type { Watch } from './poll';
+export type {
+    QueueCallbacks,
+    QueueResource,
+    QueueState,
+    QueueStatus,
+    QueueStock,
+    WaitOptions,
+} from './queue';
 export * from './types';

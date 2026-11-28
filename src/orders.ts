@@ -1,8 +1,9 @@
 import type { VerificationTokenStore } from './buyer-verification';
-import { randomId } from './env';
+import { randomId, sleep } from './env';
 import { SDK_ERROR, StakPassError } from './errors';
 import type { HttpClient } from './http';
 import { startPolling, type Watch } from './poll';
+import { type QueueResource, retryWhileBusy, WAITING_ROOM_TOKEN_HEADER } from './queue';
 import type { OrderTokenStore } from './token-store';
 import {
     type CallOptions,
@@ -35,6 +36,7 @@ export class OrdersResource {
         private readonly mode: KeyMode,
         private readonly tokens: OrderTokenStore,
         private readonly verifications: VerificationTokenStore,
+        private readonly queue: QueueResource,
     ) {}
 
     /** Browser keys prove access to an order with the token returned when it was created. */
@@ -47,9 +49,14 @@ export class OrdersResource {
     }
 
     /**
-     * Creates an order in `INIT` status. Nothing is reserved until it is paid. With a browser key the
-     * answer carries `accessToken` once; the SDK keeps it. With a secret key the call is
-     * safe to retry: the same idempotency key returns the same order for 24 hours.
+     * Creates an order in `INIT` status. Its tickets are held for 15 minutes (`holdExpiresAt`), pushed
+     * 15 minutes later by each `pay`, up to 45 minutes after creation; unpaid, it becomes `EXPIRED`.
+     * One order holds at most `MAX_RESERVED_TICKETS_PER_ORDER` tickets (`ORDER_TOO_MANY_RESERVED_TICKETS`).
+     * With a browser key the call first waits for the buyer's turn in the event's waiting room,
+     * checking in as told and calling `onWaiting`, `onPaused`, `onSoldOut` or `onEntryExpired`; it
+     * never sends the order twice. The answer carries `accessToken` once; the SDK keeps it. With a
+     * secret key, pass the token the page got (`waitingRoomToken`); the call is safe to retry: the
+     * same idempotency key returns the same order for 24 hours.
      * The buyer's verification token (`buyer.verificationToken`, else the one held for the address)
      * is sent along. A 403 `BUYER_VERIFICATION_INVALID` drops the held token: verify the address
      * again. Answers to the attendee form go in `attendeeFormAnswers`; on 400 the code is one of
@@ -60,8 +67,9 @@ export class OrdersResource {
         const server = this.mode === 'server';
         const { email } = input.buyer;
         const verificationToken = input.buyer.verificationToken ?? this.verifications.get(email);
-        const order = await this.http
-            .request<PartnerOrder>({
+        const idempotencyKey = options.idempotencyKey ?? `sp_${randomId()}`;
+        const send = (waitingRoomToken: string | undefined) =>
+            this.http.request<PartnerOrder>({
                 method: 'POST',
                 path: 'orders',
                 body: {
@@ -73,18 +81,22 @@ export class OrdersResource {
                     attendeeFormAnswers: input.attendeeFormAnswers,
                     language: input.language,
                 },
-                headers: server
-                    ? { [IDEMPOTENCY_HEADER]: options.idempotencyKey ?? `sp_${randomId()}` }
-                    : undefined,
+                headers: {
+                    ...(server && { [IDEMPOTENCY_HEADER]: idempotencyKey }),
+                    [WAITING_ROOM_TOKEN_HEADER]: waitingRoomToken,
+                },
                 retryable: server,
                 signal: options.signal,
-            })
-            .catch((error: unknown) => {
-                if (error instanceof StakPassError && error.code === BUYER_VERIFICATION_INVALID) {
-                    this.verifications.forget(email);
-                }
-                throw error;
             });
+        const order = await (server
+            ? send(options.waitingRoomToken)
+            : this.createInTurn(send, options)
+        ).catch((error: unknown) => {
+            if (error instanceof StakPassError && error.code === BUYER_VERIFICATION_INVALID) {
+                this.verifications.forget(email);
+            }
+            throw error;
+        });
         // The token is single-use: the order consumed it.
         this.verifications.forget(email);
         if (order.accessToken) {
@@ -92,6 +104,54 @@ export class OrdersResource {
         }
 
         return order;
+    }
+
+    /** Waits for the turn, then sends once; a lapsed turn rejoins the line with the same selection. */
+    private async createInTurn(
+        send: (waitingRoomToken: string | undefined) => Promise<PartnerOrder>,
+        options: CreateOrderOptions,
+    ) {
+        try {
+            while (true) {
+                const token = await this.queue.waitForTurn(options);
+                try {
+                    const order = await retryWhileBusy(() => send(token), options.signal);
+                    this.queue.stopCheckIns();
+                    return order;
+                } catch (error) {
+                    if (!(error instanceof StakPassError)) {
+                        throw error;
+                    }
+                    if (error.code === 'WAITING_ROOM_TURN_EXPIRED') {
+                        await this.queue.rejoin(options.signal);
+                    } else if (error.code === 'WAITING_ROOM_NOT_ADMITTED') {
+                        this.queue.forgetState();
+                        await sleep((error.retryAfter ?? 5) * 1000, options.signal);
+                    } else {
+                        throw error;
+                    }
+                }
+            }
+        } catch (error) {
+            this.queue.stopCheckIns();
+            if (!options.signal?.aborted) {
+                this.queue.resumeCheckIns();
+            }
+            throw error;
+        }
+    }
+
+    /**
+     * Cancels an unpaid order: its tickets go back on sale. 409 `PAYMENT_IN_PROGRESS` once a payment
+     * was received or is being processed: if it goes through, the tickets are issued.
+     */
+    cancel(orderId: string, options: OrderCallOptions = {}) {
+        return this.http.request<OkResponse>({
+            method: 'POST',
+            path: `orders/${encodeURIComponent(orderId)}/cancel`,
+            headers: this.orderHeaders(orderId, options),
+            signal: options.signal,
+        });
     }
 
     get(orderId: string, options: OrderCallOptions = {}) {
@@ -203,7 +263,7 @@ export class OrdersResource {
     }
 
     /**
-     * Polls the order until it is `PAID`, `REFUND` or `CANCELLED`, calling `onChange` on each status
+     * Polls the order until it is `PAID`, `REFUND`, `CANCELLED` or `EXPIRED`, calling `onChange` on each status
      * change. Gives up after `timeoutMs` (10 minutes by default) and on a 4xx other than 408/429.
      */
     watch(

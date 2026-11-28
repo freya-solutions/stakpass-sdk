@@ -8,6 +8,7 @@ const ticket = (overrides: Partial<PartnerTicket> = {}): PartnerTicket => ({
     price: 5000,
     capacity: 100,
     soldCount: 10,
+    reservedCount: 0,
     type: 'NORMAL',
     salesOpen: true,
     ...overrides,
@@ -20,6 +21,7 @@ const pack: PartnerPack = {
     price: 9000,
     capacity: null,
     soldCount: 0,
+    reservedCount: 0,
     items: [{ id: 'i1', quantity: 2, ticketId: 't1' }],
 };
 

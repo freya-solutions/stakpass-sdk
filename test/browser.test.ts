@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { StakPass } from '../src';
-import { fakeFetch, ORDER, PUBLISHABLE, pretendBrowser } from './helpers';
+import { ADMITTED, fakeFetch, ORDER, PUBLISHABLE, pretendBrowser } from './helpers';
 
 const metadata = {
     amount: 5000,
@@ -105,6 +105,7 @@ describe('kkiapay widget', () => {
         restore = page.restore;
         const { checkout } = await freshBrowserModule();
         const { fetch, calls } = fakeFetch(
+            ADMITTED,
             { status: 201, body: { ...ORDER, accessToken: 'tok' } },
             { body: ORDER },
             { body: { provider: 'KKIAPAY', metadata } },
@@ -120,8 +121,8 @@ describe('kkiapay widget', () => {
             maxIntervalMs: 2,
         });
         expect(paid.status).toBe('PAID');
-        expect(calls[2]?.url).toContain('/orders/order_1/initiate-payment');
-        expect(calls[2]?.init.headers['X-Order-Token']).toBe('tok');
+        expect(calls[3]?.url).toContain('/orders/order_1/initiate-payment');
+        expect(calls[3]?.init.headers['X-Order-Token']).toBe('tok');
     });
 
     it('checkout confirms a free order without a provider', async () => {

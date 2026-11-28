@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { freeTicketClaim, parsePaymentReturn, StakPass } from '../src';
-import { fakeFetch, ORDER, PUBLISHABLE, SECRET } from './helpers';
+import { ADMITTED, fakeFetch, ORDER, PUBLISHABLE, SECRET } from './helpers';
 
 const buyer = { email: 'a@b.co', name: 'Ada' };
 const quiet = { autoTrackView: false, maxRetries: 2 };
@@ -102,6 +102,7 @@ describe('orders with a secret key', () => {
 describe('orders with a publishable key', () => {
     it('keeps the access token once and sends it on every later call', async () => {
         const { fetch, calls } = fakeFetch(
+            ADMITTED,
             { status: 201, body: { ...ORDER, accessToken: 'tok_secret' } },
             { body: ORDER },
             { body: { provider: 'STRIPE', metadata: { url: 'https://stripe', sessionId: 's' } } },
@@ -109,8 +110,10 @@ describe('orders with a publishable key', () => {
         );
         const sp = StakPass.init({ publishableKey: PUBLISHABLE, fetch, ...quiet });
         const order = await sp.orders.create({ buyer });
-        expect(calls[0]?.init.headers['Idempotency-Key']).toBeUndefined();
-        expect(calls[0]?.init.headers['X-Order-Token']).toBeUndefined();
+        expect(calls[0]?.url).toContain('/waiting-room');
+        expect(calls[1]?.init.headers['Idempotency-Key']).toBeUndefined();
+        expect(calls[1]?.init.headers['X-Order-Token']).toBeUndefined();
+        expect(calls[1]?.init.headers['X-Waiting-Room-Token']).toBe('wr_token');
 
         await sp.orders.get(order.id);
         await sp.orders.pay(order.id, {
@@ -118,10 +121,10 @@ describe('orders with a publishable key', () => {
             returnUrl: 'https://shop.example/done',
         });
         await sp.orders.tickets(order.id);
-        for (const call of calls.slice(1)) {
+        for (const call of calls.slice(2)) {
             expect(call.init.headers['X-Order-Token']).toBe('tok_secret');
         }
-        expect(JSON.parse(String(calls[2]?.init.body))).toEqual({
+        expect(JSON.parse(String(calls[3]?.init.body))).toEqual({
             provider: 'STRIPE',
             returnUrl: 'https://shop.example/done',
         });
