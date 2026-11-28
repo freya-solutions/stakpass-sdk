@@ -30,6 +30,7 @@ const sp = StakPass.init({
     baseUrl: 'https://api.stakpass.com', // optionnel, valeur par défaut (le SDK ajoute /core/partner/v1)
     timeoutMs: 15_000,           // optionnel
     maxRetries: 2,               // optionnel
+    orderTokenTtlMs: 2_592_000_000, // optionnel, navigateur : durée de conservation du token de commande (30 jours)
 });
 ```
 
@@ -63,7 +64,7 @@ const sp = StakPass.init({
 
 Acheteur (`buyer`) : obligatoire. Un compte existant est réutilisé. Un compte non vérifié est repris par code OTP.
 
-En mode navigateur, le token de commande est stocké par commande (sessionStorage, repli en mémoire) et envoyé en `X-Order-Token` sur `get`, `pay`, `tickets` et `watch`. Un token manquant ou faux donne un 404, comme une commande inconnue.
+En mode navigateur, le token de commande est stocké par commande dans `localStorage` (préfixe `stakpass:order-token:`) avec sa date d'expiration, pour que la commande reste lisible depuis un autre onglet, un lien d'e-mail ou la page de retour du paiement. Replis : `sessionStorage`, puis la mémoire. Durée : 30 jours par défaut (`orderTokenTtlMs`). Un token expiré est supprimé à la lecture, et les entrées expirées sont purgées au démarrage du client. Une entrée `sessionStorage` sans expiration (token seul) est lue aussi. Le token est envoyé en `X-Order-Token` sur `get`, `pay`, `tickets` et `watch`. Un token manquant ou faux donne un 404, comme une commande inconnue.
 
 ### Helper de panier (v1)
 
@@ -101,6 +102,7 @@ Helpers (sous-chemin `@stakpass/sdk/browser`) :
 - La clé n'apparaît jamais dans les logs ni dans les messages d'erreur du SDK.
 - Une clé publiable est liée aux sites autorisés : copiée ailleurs, elle est refusée par le backend.
 - Aucune lecture de données personnelles d'autres acheteurs : les commandes du navigateur ne sont lisibles qu'avec leur token.
+- Compromis du `localStorage` : un script injecté dans la page partenaire peut lire les tokens stockés. Un token ne donne accès qu'à la commande pour laquelle il a été émis.
 
 ## 9. Distribution et développement
 
