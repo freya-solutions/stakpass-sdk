@@ -35,7 +35,7 @@ const tickets = await sp.tickets.list();
 const cart = createCart().addTicket(tickets[0].id, 2);
 console.log(cart.validate({ tickets }), cart.totals({ tickets }));
 
-// 1. Create the order. The SDK keeps its access token for this tab.
+// 1. Create the order. The SDK stores its access token, so other tabs and later visits can read it.
 const order = await sp.orders.create({
     buyer: { email: 'ada@example.com', name: 'Ada' },
     ...cart.toOrderItems(),
@@ -94,7 +94,7 @@ const { data, total } = await sp.orders.list({ status: 'PAID' }); // secret keys
 
 | Call | What it does |
 |---|---|
-| `StakPass.init({ publishableKey \| secretKey, baseUrl?, timeoutMs?, maxRetries?, autoTrackView?, fetch? })` | Creates the client. `baseUrl` defaults to `https://api.stakpass.com`. |
+| `StakPass.init({ publishableKey \| secretKey, baseUrl?, timeoutMs?, maxRetries?, autoTrackView?, orderTokenTtlMs?, fetch? })` | Creates the client. `baseUrl` defaults to `https://api.stakpass.com`. `orderTokenTtlMs`: how long a page keeps an order's access token, 30 days by default. |
 | `sp.event.get()` | The event the key belongs to. |
 | `sp.tickets.list()` / `sp.packs.list()` | What is on sale. `salesOpen: false` means listed but not buyable now. |
 | `sp.promo.validate(code)` | Checks a promo code. The order applies the discount. |
@@ -126,7 +126,8 @@ Network errors, 502/503/504 and 429 (when `Retry-After` is 10 s or less) are ret
 ## Security notes
 
 - A publishable key is public by design. The backend accepts it only from the sites listed on the key, and never sends or accepts cookies on this API.
-- An order created from a page can only be read, paid and listed with the access token returned once at creation. The SDK keeps it in `sessionStorage`; losing it makes the order unreadable (404).
+- An order created from a page can only be read, paid and listed with the access token returned once at creation. The SDK keeps it in `localStorage` with an expiry (`orderTokenTtlMs`, 30 days by default), so the order stays readable from another tab, a link in an email or the payment return page. Without `localStorage` it falls back to `sessionStorage`, then memory. Losing the token makes the order unreadable (404).
+- Trade-off: a script injected into your page can read a token from `localStorage`. A token opens only the order it was issued for, never other orders or buyers.
 - A page can create guest orders for any email address; each order and payment attempt is rate-limited per visitor and per email.
 - Revoking a key in the dashboard stops it working within about a minute.
 
