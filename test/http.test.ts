@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { version } from '../package.json';
 import { StakPass } from '../src';
 import { fakeFetch, PUBLISHABLE, SECRET } from './helpers';
 
@@ -12,6 +13,17 @@ describe('requests', () => {
         expect(calls[0]?.url).toBe('https://api.stakpass.com/core/partner/v1/event');
         expect(calls[0]?.init.headers['X-Api-Key']).toBe(PUBLISHABLE);
         expect(calls[0]?.init.credentials).toBe('omit');
+    });
+
+    it('sends the package version on every request', async () => {
+        const { fetch, calls } = fakeFetch({ body: [] });
+        const sp = StakPass.init({ secretKey: SECRET, fetch, ...options });
+        await sp.event.get();
+        await sp.tickets.list();
+        expect(version).toMatch(/^\d+\.\d+\.\d+(-[\w.]+)?$/);
+        for (const call of calls) {
+            expect(call.init.headers['X-StakPass-SDK-Version']).toBe(version);
+        }
     });
 
     it('honours baseUrl and drops its trailing slash', async () => {

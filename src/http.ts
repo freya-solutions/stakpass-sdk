@@ -1,3 +1,4 @@
+import { version as SDK_VERSION } from '../package.json';
 import { sleep } from './env';
 import { errorFromResponse, SDK_ERROR, StakPassError } from './errors';
 
@@ -89,6 +90,7 @@ export class HttpClient {
         const headers: Record<string, string> = {
             Accept: binary ? 'application/pdf, application/json' : 'application/json',
             'X-Api-Key': this.config.apiKey,
+            'X-StakPass-SDK-Version': SDK_VERSION,
         };
         if (request.body !== undefined) {
             headers['Content-Type'] = 'application/json';

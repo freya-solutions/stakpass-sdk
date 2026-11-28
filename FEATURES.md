@@ -105,6 +105,7 @@ Helpers (sous-chemin `@stakpass/sdk/browser`) :
 ## 9. Distribution et développement
 
 - Types complets (entrées, réponses, enums).
+- Chaque requête envoie `X-StakPass-SDK-Version` : la version npm du paquet, prerelease comprise, lue dans `package.json` au build.
 - Formats : ESM, CJS, types, et un build IIFE (`window.StakPass`) pour une balise `<script>` sans bundler.
 - Points d'entrée : `@stakpass/sdk` (cœur, navigateur et serveur) et `@stakpass/sdk/browser` (DOM : widget kkiapay, stockage du token).
 - Outillage : pnpm, tsup, Vitest, Biome.
