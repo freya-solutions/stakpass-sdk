@@ -96,7 +96,7 @@ const { data, total } = await sp.orders.list({ status: 'PAID' }); // secret keys
 |---|---|
 | `StakPass.init({ publishableKey \| secretKey, baseUrl?, timeoutMs?, maxRetries?, autoTrackView?, orderTokenTtlMs?, fetch? })` | Creates the client. `baseUrl` defaults to `https://api.stakpass.com`. `orderTokenTtlMs`: how long a page keeps an order's access token, 30 days by default. |
 | `sp.event.get()` | The event the key belongs to. |
-| `sp.tickets.list()` / `sp.packs.list()` | What is on sale. `salesOpen: false` means listed but not buyable now. |
+| `sp.tickets.list()` / `sp.packs.list()` | What is on sale. `salesOpen: false` means listed but not buyable now. `remaining` is what is left (null when unlimited); a pack's is also bounded by its tickets. |
 | `sp.promo.validate(code)` | Checks a promo code. The order applies the discount. |
 | `sp.attendeeFormFields.list()` | Questions the organizer asks buyers, in order: `scope` `ORDER` (once per purchase) or `TICKET` (once per ticket, limited to `ticketIds` when not empty). Empty array when there is no form. PRO plan, otherwise 403 `PLAN_FEATURE_UNAVAILABLE`. |
 | `sp.track.view(input?)` / `sp.track.share(platform)` | Statistics. `platform` is `LINK`, `WHATSAPP`, `TWITTER` or `FACEBOOK`. |
@@ -107,7 +107,7 @@ const { data, total } = await sp.orders.list({ status: 'PAID' }); // secret keys
 | `sp.orders.pay(id, { provider, returnUrl? })` | Starts a payment (`KKIAPAY` or `STRIPE`). A new call makes the previous attempt unpayable. |
 | `sp.orders.confirmFree(id)` | Confirms an order that costs nothing (`POST /orders/:id/pos-pay`). Fulfillment starts right away. |
 | `sp.orders.confirm(id, { provider?, returnUrl? })` | Confirms an order whatever its price: `confirmFree` when `amount` is 0, `pay` otherwise (then `provider` is required). Returns `{ kind: 'FREE' \| 'PAYMENT', … }`. |
-| `sp.orders.cancel(id)` | Cancels an unpaid order; its tickets go back on sale. 409 `PAYMENT_IN_PROGRESS` once a payment was received or is being processed. |
+| `sp.orders.cancel(id)` | Cancels an unpaid order; its tickets go back on sale. 409 `PAYMENT_IN_PROGRESS` once a payment was received, or while one may be in progress: up to about 20 minutes after a payment was started. Retry later. |
 | `sp.queue.join()` / `waitForTurn(callbacks)` / `rejoin()` / `token()` | The event's waiting room, publishable keys only. Call `join` when the buyer starts buying, never on page load; the place is kept while the page checks in, and a failed check-in is tried again. A busy waiting room (`WAITING_ROOM_BUSY`, `WAITING_ROOM_FULL`, `WAITING_ROOM_TOO_MANY_ENTRIES`) is asked again after its `Retry-After` for up to 2 minutes, then the last refusal is thrown. `rejoin()` joins the line again after the place was lost, keeping the selection on the page. `token()` is what you hand to a server that creates the order. |
 | `sp.orders.watch(id, onChange?)` / `waitForPayment(id)` / `waitForTickets(id)` | Polling with backoff. `watch` returns `{ stop, done }`. |
 | `sp.orders.list(params?)` | Orders of the key. Secret keys only. |

@@ -60,7 +60,7 @@ const sp = StakPass.init({
 | `orders.tickets(id)` | `GET /orders/:id/tickets` | Billets de la commande, disponibles une fois payée |
 | `orders.receipt(id)` | `GET /orders/:id/receipt` | Reçu PDF d'une commande payée, renvoyé en `Blob`. Plan PRO/CUSTOM requis (403 `PLAN_FEATURE_UNAVAILABLE`). Le 404 `ORDER_NOT_FOUND` couvre aussi « pas encore payée » et « mauvais jeton » |
 | `orders.list(params?)` | `GET /orders` | Liste des commandes de l'événement. **Serveur seulement** |
-| `orders.cancel(id)` | `POST /orders/:id/cancel` | Annule une commande non payée, ses billets sont remis en vente. 409 `PAYMENT_IN_PROGRESS` dès qu'un paiement a été reçu ou est en cours |
+| `orders.cancel(id)` | `POST /orders/:id/cancel` | Annule une commande non payée, ses billets sont remis en vente. 409 `PAYMENT_IN_PROGRESS` dès qu'un paiement a été reçu, ou tant qu'un paiement peut être en cours : jusqu'à environ 20 minutes après le lancement d'un paiement. Réessayer plus tard |
 | `queue.join()` / `queue.waitForTurn(callbacks)` / `queue.rejoin()` / `queue.token()` | `POST` puis `GET /waiting-room` | File d'attente de l'événement, clé publiable seulement. `join` quand l'acheteur commence à acheter, jamais au chargement de la page ; la place est gardée tant que la page interroge, et une interrogation en échec est retentée. Une file saturée (`WAITING_ROOM_BUSY`, `WAITING_ROOM_FULL`, `WAITING_ROOM_TOO_MANY_ENTRIES`) est réinterrogée après son `Retry-After` pendant 2 minutes au plus, puis le dernier refus est levé. `rejoin()` rejoint la file après une place perdue, en gardant la sélection de la page. `token()` donne le jeton à passer au serveur qui crée la commande |
 | `orders.watch(id, callback, opts?)` | `GET /orders/:id` en boucle | Polling avec backoff jusqu'à un statut final (`PAID`, `REFUND`, `CANCELLED`, `EXPIRED`). Renvoie `{ stop, done }`. `waitForPayment` et `waitForTickets` en sont les raccourcis |
 
@@ -74,6 +74,7 @@ Objet en mémoire, sans appel réseau, pour préparer une commande avant `orders
 - `createCart(initial?)`, `addTicket(id, qty)`, `addPack(id, qty)`, `setTicket`, `setPack` (0 supprime la ligne), `removeTicket`, `removePack`, `clear`, `isEmpty`.
 - `totals(catalog, promo?)` : `{ subtotal, discount, total }` indicatif, frais exclus, remise `FIXED` ou `PERCENTAGE`.
 - `validate(catalog)` : problèmes que le backend refuserait (`EMPTY`, `TICKET_NOT_FOUND`, `PACK_NOT_FOUND`, `SALES_CLOSED`, `INSUFFICIENT_STOCK`, `QUANTITY_TOO_HIGH` au-delà de 100, `TOO_MANY_TICKETS` au-delà de 200 billets, packs développés).
+  Le stock vient de `remaining` (ou `capacity - soldCount - reservedCount` si l'API ne l'envoie pas). Un pack est borné par le stock de chacun de ses billets, et les packs du panier, dans leur ordre d'ajout, prennent leurs billets sur le stock restant avant les lignes de billets.
 - `ticketCount(catalog)` : billets reçus, packs développés.
 - `toOrderItems()` : `{ tickets, packs }` à étaler dans `orders.create({ buyer, ...cart.toOrderItems() })`.
 
