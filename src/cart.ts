@@ -40,6 +40,21 @@ function isWholeNumber(value: number) {
     return Number.isInteger(value) && value > 0;
 }
 
+/** What a ticket or pack can still sell, null when unlimited. */
+function stockLeft(entry: {
+    capacity: number | null;
+    soldCount: number;
+    reservedCount?: number;
+    remaining?: number | null;
+}) {
+    if (entry.remaining !== undefined) {
+        return entry.remaining;
+    }
+    return entry.capacity === null
+        ? null
+        : Math.max(entry.capacity - entry.soldCount - (entry.reservedCount ?? 0), 0);
+}
+
 /**
  * A basket kept in memory. It prepares what `orders.create` takes and shows an indicative total. The
  * backend stays the authority: it re-checks stock and prices, and adds the fees to the amount.
@@ -175,13 +190,58 @@ export class Cart {
         if (this.isEmpty()) {
             return [{ code: 'EMPTY' }];
         }
+        // A pack line also takes `quantity` of each of its tickets: packs, in cart order, draw on
+        // the tickets left before the ticket lines do.
+        const ticketsLeft = new Map(
+            catalog.tickets.map((ticket) => [ticket.id, stockLeft(ticket)]),
+        );
+        const packsLeft = new Map<string, number | null>();
+        for (const [packId, quantity] of this.packs) {
+            const pack = catalog.packs?.find((candidate) => candidate.id === packId);
+            if (!pack) {
+                continue;
+            }
+            const packLeft = pack.items.reduce<number | null>((min, item) => {
+                const left = ticketsLeft.get(item.ticketId) ?? null;
+                if (left === null) {
+                    return min;
+                }
+                const packs = Math.floor(left / item.quantity);
+                return min === null ? packs : Math.min(min, packs);
+            }, stockLeft(pack));
+            packsLeft.set(packId, packLeft);
+            // An over-quantity pack is reported on its own line; it takes only what is left.
+            const taken = packLeft === null ? quantity : Math.min(quantity, packLeft);
+            for (const item of pack.items) {
+                const left = ticketsLeft.get(item.ticketId) ?? null;
+                if (left !== null) {
+                    ticketsLeft.set(item.ticketId, left - item.quantity * taken);
+                }
+            }
+        }
         for (const [ticketId, quantity] of this.tickets) {
             const ticket = catalog.tickets.find((candidate) => candidate.id === ticketId);
-            issues.push(...this.lineIssues('TICKET_NOT_FOUND', ticketId, quantity, ticket));
+            issues.push(
+                ...this.lineIssues(
+                    'TICKET_NOT_FOUND',
+                    ticketId,
+                    quantity,
+                    ticket,
+                    ticketsLeft.get(ticketId) ?? null,
+                ),
+            );
         }
         for (const [packId, quantity] of this.packs) {
             const pack = catalog.packs?.find((candidate) => candidate.id === packId);
-            issues.push(...this.lineIssues('PACK_NOT_FOUND', packId, quantity, pack));
+            issues.push(
+                ...this.lineIssues(
+                    'PACK_NOT_FOUND',
+                    packId,
+                    quantity,
+                    pack,
+                    packsLeft.get(packId) ?? null,
+                ),
+            );
         }
         if (this.ticketCount(catalog) > MAX_ORDER_TICKETS) {
             issues.push({ code: 'TOO_MANY_TICKETS' });
@@ -197,14 +257,8 @@ export class Cart {
         missing: 'TICKET_NOT_FOUND' | 'PACK_NOT_FOUND',
         id: string,
         quantity: number,
-        entry:
-            | {
-                  capacity: number | null;
-                  soldCount: number;
-                  reservedCount?: number;
-                  salesOpen?: boolean;
-              }
-            | undefined,
+        entry: { id: string; salesOpen?: boolean } | undefined,
+        left: number | null,
     ): Array<CartIssue> {
         if (!entry) {
             return [{ code: missing, id }];
@@ -216,10 +270,7 @@ export class Cart {
         if (entry.salesOpen === false) {
             issues.push({ code: 'SALES_CLOSED', id });
         }
-        if (
-            entry.capacity !== null &&
-            entry.capacity - entry.soldCount - (entry.reservedCount ?? 0) < quantity
-        ) {
+        if (left !== null && left < quantity) {
             issues.push({ code: 'INSUFFICIENT_STOCK', id });
         }
 
