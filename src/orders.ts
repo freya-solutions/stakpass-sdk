@@ -143,7 +143,8 @@ export class OrdersResource {
 
     /**
      * Cancels an unpaid order: its tickets go back on sale. 409 `PAYMENT_IN_PROGRESS` once a payment
-     * was received or is being processed: if it goes through, the tickets are issued.
+     * was received, or while one may be in progress (up to about 20 minutes after a payment was
+     * started): if it goes through, the tickets are issued; otherwise retry later.
      */
     cancel(orderId: string, options: OrderCallOptions = {}) {
         return this.http.request<OkResponse>({
