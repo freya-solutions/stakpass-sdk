@@ -88,6 +88,48 @@ describe('cart', () => {
         ]);
     });
 
+    it('checks stock on remaining when the API sends it', () => {
+        const catalog = { tickets: [ticket({ remaining: 1 })], packs: [] };
+        expect(createCart().addTicket('t1', 2).validate(catalog)).toEqual([
+            { code: 'INSUFFICIENT_STOCK', id: 't1' },
+        ]);
+        const unlimited = { tickets: [ticket({ capacity: 1, remaining: null })], packs: [] };
+        expect(createCart().addTicket('t1', 5).validate(unlimited)).toEqual([]);
+    });
+
+    it('bounds a pack by the stock of its tickets', () => {
+        const catalog = { tickets: [ticket({ capacity: 13 })], packs: [pack] };
+        expect(createCart().addPack('p1', 2).validate(catalog)).toEqual([
+            { code: 'INSUFFICIENT_STOCK', id: 'p1' },
+        ]);
+        expect(createCart().addPack('p1', 1).validate(catalog)).toEqual([]);
+        const sent = { tickets: [ticket()], packs: [{ ...pack, remaining: 0 }] };
+        expect(createCart().addPack('p1', 1).validate(sent)).toEqual([
+            { code: 'INSUFFICIENT_STOCK', id: 'p1' },
+        ]);
+    });
+
+    it('takes the tickets of the packs in the cart off the stock left', () => {
+        const catalog = {
+            tickets: [ticket({ remaining: 5 })],
+            packs: [pack, { ...pack, id: 'p2' }],
+        };
+        expect(createCart().addPack('p1', 2).addTicket('t1', 1).validate(catalog)).toEqual([]);
+        expect(createCart().addPack('p1', 2).addTicket('t1', 2).validate(catalog)).toEqual([
+            { code: 'INSUFFICIENT_STOCK', id: 't1' },
+        ]);
+        expect(createCart().addPack('p1', 2).addPack('p2', 1).validate(catalog)).toEqual([
+            { code: 'INSUFFICIENT_STOCK', id: 'p2' },
+        ]);
+    });
+
+    it('flags only the pack when a pack asks for more than is left', () => {
+        const catalog = { tickets: [ticket({ remaining: 5 })], packs: [pack] };
+        expect(createCart().addPack('p1', 3).addTicket('t1', 1).validate(catalog)).toEqual([
+            { code: 'INSUFFICIENT_STOCK', id: 'p1' },
+        ]);
+    });
+
     it('flags a line or an order that is too big', () => {
         const catalog = { tickets: [ticket({ capacity: null })], packs: [] };
         expect(createCart().addTicket('t1', 101).validate(catalog)).toContainEqual({

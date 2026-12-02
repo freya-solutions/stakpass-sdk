@@ -54,8 +54,10 @@ export interface PartnerTicket {
     price: number;
     capacity: number | null;
     soldCount: number;
-    /** Held by unpaid orders. Left for sale: `capacity - soldCount - reservedCount`. */
+    /** Held by unpaid orders. */
     reservedCount: number;
+    /** Left for sale now, null when unlimited. Older API versions omit it: `capacity - soldCount - reservedCount`. */
+    remaining?: number | null;
     type: TicketType;
     /** False when the ticket is listed but cannot be bought now. */
     salesOpen: boolean;
@@ -68,8 +70,13 @@ export interface PartnerPack {
     price: number;
     capacity: number | null;
     soldCount: number;
-    /** Held by unpaid orders. Left for sale: `capacity - soldCount - reservedCount`. */
+    /** Held by unpaid orders. */
     reservedCount: number;
+    /**
+     * Left for sale now, bounded by the pack's own stock and by the stock of each of its tickets;
+     * null when unlimited. Older API versions omit it.
+     */
+    remaining?: number | null;
     items: Array<{ id: string; quantity: number; ticketId: string }>;
 }
 
