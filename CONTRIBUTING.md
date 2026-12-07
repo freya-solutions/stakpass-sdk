@@ -13,6 +13,7 @@ pnpm build
 - Keep the SDK free of runtime dependencies.
 - Code that touches the DOM goes in `src/browser.ts`; the core (`src/index.ts`) must run on Node and edge runtimes.
 - A change to a request or a response matches the StakPass partner API. Add a test with a mocked `fetch`.
+- `pnpm install` sets up pre-commit hooks that scans staged changes with the [gitleaks CLI](https://github.com/gitleaks/gitleaks#installing); install it first.
 - Commit messages follow Conventional Commits (`feat:`, `fix:`, `docs:`, `chore:`).
 - Releases: `pnpm release` (bumpp).
 

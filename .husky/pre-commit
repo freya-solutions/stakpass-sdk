@@ -1,0 +1,5 @@
+command -v gitleaks >/dev/null 2>&1 || {
+    echo "pre-commit: install the gitleaks CLI to commit: https://github.com/gitleaks/gitleaks#installing" >&2
+    exit 1
+}
+gitleaks git --pre-commit --staged --redact --no-banner -v
