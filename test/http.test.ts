@@ -50,13 +50,22 @@ describe('requests', () => {
     it('reads a validation error as VALIDATION_ERROR with its details', async () => {
         const { fetch } = fakeFetch({
             status: 400,
-            body: { statusCode: 400, message: ['buyer.email must be an email'] },
+            body: {
+                statusCode: 400,
+                message: 'VALIDATION_ERROR',
+                error: 'Bad Request',
+                details: [
+                    { field: 'buyer.email', rule: 'isEmail', message: 'email must be an email' },
+                ],
+            },
         });
         const sp = StakPass.init({ secretKey: SECRET, fetch, ...options });
-        await expect(sp.orders.create({ buyer: { email: 'x' } })).rejects.toMatchObject({
+        const failure = await sp.orders.create({ buyer: { email: 'x' } }).catch((error) => error);
+        expect(failure).toMatchObject({
             code: 'VALIDATION_ERROR',
-            details: ['buyer.email must be an email'],
+            details: [{ field: 'buyer.email', rule: 'isEmail', message: 'email must be an email' }],
         });
+        expect(failure.data).toBeUndefined();
     });
 
     it('reads the rate-limit code from `error` when `message` is empty', async () => {
