@@ -1,4 +1,7 @@
-/** Codes the SDK raises itself, next to the backend's (`ORDER_NOT_FOUND`, `INVALID_API_KEY`...). */
+/**
+ * Codes the SDK raises itself, next to the backend's (`ORDER_NOT_FOUND`, `INVALID_API_KEY`...).
+ * The backend also answers `VALIDATION_ERROR`; only its answer carries `details`.
+ */
 export const SDK_ERROR = {
     INVALID_CONFIG: 'INVALID_CONFIG',
     SECRET_KEY_IN_BROWSER: 'SECRET_KEY_IN_BROWSER',
@@ -23,6 +26,13 @@ export interface FreeTicketClaim {
     userTicketId: string;
 }
 
+/** One rule a field of a `VALIDATION_ERROR` failed; `field` is dotted through nested objects and arrays (`buyer.email`). */
+export interface ValidationDetail {
+    field: string;
+    rule: string;
+    message: string;
+}
+
 export class StakPassError extends Error {
     override readonly name = 'StakPassError';
 
@@ -32,7 +42,8 @@ export class StakPassError extends Error {
         /** HTTP status, 0 when no answer came back. */
         readonly status: number,
         message?: string,
-        readonly details?: Array<string>,
+        /** The failed rules of a `VALIDATION_ERROR`. */
+        readonly details?: Array<ValidationDetail>,
         /** Seconds to wait, from the `Retry-After` header of a 429. */
         readonly retryAfter?: number,
         readonly requestId?: string,
@@ -74,17 +85,23 @@ export function errorFromResponse(
     headers: { retryAfter?: string | null; requestId?: string | null },
 ) {
     let code = `HTTP_${status}`;
-    let details: Array<string> | undefined;
+    let details: Array<ValidationDetail> | undefined;
     let data: Record<string, unknown> | undefined;
     if (body && typeof body === 'object') {
-        const { message, error, statusCode, ...rest } = body as Record<string, unknown>;
+        const {
+            message,
+            error,
+            statusCode,
+            details: failedRules,
+            ...rest
+        } = body as Record<string, unknown>;
         if (Object.keys(rest).length > 0) {
             data = rest;
         }
-        if (Array.isArray(message)) {
-            code = SDK_ERROR.VALIDATION_ERROR;
-            details = message.filter((item): item is string => typeof item === 'string');
-        } else if (typeof message === 'string' && message) {
+        if (Array.isArray(failedRules)) {
+            details = failedRules as Array<ValidationDetail>;
+        }
+        if (typeof message === 'string' && message) {
             code = message;
         } else if (typeof error === 'string' && error) {
             code = error;
