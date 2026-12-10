@@ -135,7 +135,7 @@ describe('kkiapay widget', () => {
         const sp = StakPass.init({ publishableKey: PUBLISHABLE, fetch, autoTrackView: false });
         const paid = await checkout(sp, 'order_1', { intervalMs: 1, maxIntervalMs: 2 });
         expect(paid.status).toBe('PAID');
-        expect(calls[1]?.url).toContain('/orders/order_1/pos-pay');
+        expect(calls[1]?.url).toContain('/orders/order_1/confirm');
     });
 
     it('redirects to Stripe', async () => {
