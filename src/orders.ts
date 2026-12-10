@@ -56,7 +56,7 @@ export class OrdersResource {
      * checking in as told and calling `onWaiting`, `onPaused`, `onSoldOut` or `onEntryExpired`; it
      * never sends the order twice. The answer carries `accessToken` once; the SDK keeps it. With a
      * secret key, pass the token the page got (`waitingRoomToken`); the call is safe to retry: the
-     * same idempotency key returns the same order for 24 hours.
+     * same idempotency key returns the same order for as long as the order exists.
      * The buyer's verification token (`buyer.verificationToken`, else the one held for the address)
      * is sent along. A 403 `BUYER_VERIFICATION_INVALID` drops the held token: verify the address
      * again. Answers to the attendee form go in `attendeeFormAnswers`; on 400 the code is one of
