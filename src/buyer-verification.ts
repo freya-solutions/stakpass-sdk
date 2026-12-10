@@ -1,5 +1,5 @@
 import type { HttpClient } from './http';
-import type { BuyerVerification, CallOptions, OkFlag } from './types';
+import type { BuyerVerification, CallOptions, OkResponse } from './types';
 
 export function normalizeEmail(email: string) {
     return email.trim().toLowerCase();
@@ -46,7 +46,7 @@ export class BuyerVerificationResource {
      * address: block "resend" for 60 s after a success.
      */
     start(email: string, options: CallOptions = {}) {
-        return this.http.request<OkFlag>({
+        return this.http.request<OkResponse>({
             method: 'POST',
             path: 'buyer-verification/start',
             body: { email: normalizeEmail(email) },

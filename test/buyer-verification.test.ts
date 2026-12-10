@@ -11,10 +11,10 @@ const verified = {
 
 describe('buyer verification', () => {
     it('starts with a normalized email', async () => {
-        const { fetch, calls } = fakeFetch({ body: { ok: true } });
+        const { fetch, calls } = fakeFetch({ body: { message: 'OK' } });
         const sp = StakPass.init({ publishableKey: PUBLISHABLE, fetch, ...quiet });
         await expect(sp.buyerVerification.start('  Awa@Example.com ')).resolves.toEqual({
-            ok: true,
+            message: 'OK',
         });
         expect(calls[0]?.url).toBe(
             'https://api.stakpass.com/core/partner/v1/buyer-verification/start',
