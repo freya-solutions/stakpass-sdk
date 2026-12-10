@@ -73,13 +73,12 @@ export class OrdersResource {
                 method: 'POST',
                 path: 'orders',
                 body: {
-                    buyer: { ...input.buyer, verificationToken },
+                    buyer: { ...input.buyer, verificationToken, language: input.language },
                     tickets: input.tickets ?? [],
                     packs: input.packs ?? [],
                     promoCode: input.promoCode,
                     vendorCode: input.vendorCode,
                     attendeeFormAnswers: input.attendeeFormAnswers,
-                    language: input.language,
                 },
                 headers: {
                     ...(server && { [IDEMPOTENCY_HEADER]: idempotencyKey }),
@@ -186,7 +185,7 @@ export class OrdersResource {
         });
     }
 
-    /** Orders created by this key, newest first. Secret keys only. */
+    /** Orders created by this key, always newest first: the API refuses `sortBy` and `sortOrder`. Secret keys only. */
     list(params: ListOrdersParams = {}, options: CallOptions = {}) {
         if (this.mode !== 'server') {
             throw new StakPassError(

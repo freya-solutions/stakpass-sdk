@@ -240,6 +240,7 @@ export interface CreateOrderInput {
     vendorCode?: string;
     /** Answers to the attendee form (`attendeeFormFields.list`). Left out when the event has no form. */
     attendeeFormAnswers?: AttendeeFormAnswersInput;
+    /** Language of the buyer's emails, sent as `buyer.language`. */
     language?: Language;
 }
 
@@ -247,10 +248,6 @@ export interface PayInput {
     provider: OnlinePaymentProvider;
     /** HTTPS page the buyer returns to. Required for STRIPE, and its origin must be a site of the key. */
     returnUrl?: string;
-}
-
-export interface OkFlag {
-    ok: boolean;
 }
 
 export interface BuyerVerification {
@@ -271,6 +268,7 @@ export type ConfirmResult =
 /** Like `PayInput`, but `provider` can be left out when the order is free. */
 export type ConfirmInput = Partial<PayInput>;
 
+/** Orders always come newest first: the API refuses `sortBy` and `sortOrder` with 400 `VALIDATION_ERROR`. */
 export interface ListOrdersParams {
     status?: OrderStatus;
     page?: number;
