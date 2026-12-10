@@ -138,12 +138,12 @@ describe('orders with a publishable key', () => {
         const { fetch, calls } = fakeFetch({ body: { message: 'OK' } });
         const sp = StakPass.init({ publishableKey: PUBLISHABLE, fetch, ...quiet });
         await sp.orders.confirmFree('order_1', { orderToken: 'tok_1' });
-        expect(calls[0]?.url).toContain('/orders/order_1/pos-pay');
+        expect(calls[0]?.url).toContain('/orders/order_1/confirm');
         expect(calls[0]?.init.method).toBe('POST');
         expect(calls[0]?.init.headers['X-Order-Token']).toBe('tok_1');
     });
 
-    it('confirm picks pos-pay for a free order and initiate-payment for a paid one', async () => {
+    it('confirm picks confirm for a free order and initiate-payment for a paid one', async () => {
         const { fetch, calls } = fakeFetch(
             { body: { ...ORDER, amount: 0 } },
             { body: { message: 'OK' } },
@@ -153,7 +153,7 @@ describe('orders with a publishable key', () => {
         const sp = StakPass.init({ publishableKey: PUBLISHABLE, fetch, ...quiet });
         const free = await sp.orders.confirm('order_1', {}, { orderToken: 't' });
         expect(free.kind).toBe('FREE');
-        expect(calls[1]?.url).toContain('/orders/order_1/pos-pay');
+        expect(calls[1]?.url).toContain('/orders/order_1/confirm');
         const paid = await sp.orders.confirm(
             'order_1',
             { provider: 'KKIAPAY' },

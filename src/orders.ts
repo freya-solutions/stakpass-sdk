@@ -225,7 +225,7 @@ export class OrdersResource {
     confirmFree(orderId: string, options: OrderCallOptions = {}) {
         return this.http.request<OkResponse>({
             method: 'POST',
-            path: `orders/${encodeURIComponent(orderId)}/pos-pay`,
+            path: `orders/${encodeURIComponent(orderId)}/confirm`,
             headers: this.orderHeaders(orderId, options),
             signal: options.signal,
         });
