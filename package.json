@@ -61,6 +61,7 @@
         "build": "tsdown",
         "typecheck": "tsc --noEmit",
         "check": "biome check --write",
+        "generate:error-codes": "node scripts/generate-error-codes.mjs",
         "test": "vitest run",
         "release": "bumpp",
         "verify": "biome ci --max-diagnostics=none . && tsc --noEmit && vitest run && tsdown"
