@@ -8,6 +8,8 @@ export {
 } from './cart';
 export { DEFAULT_BASE_URL, StakPass, type StakPassConfig } from './client';
 export {
+    API_ERROR_CODE,
+    type ApiErrorCode,
     FREE_TICKET_ALREADY_CLAIMED,
     type FreeTicketClaim,
     freeTicketClaim,

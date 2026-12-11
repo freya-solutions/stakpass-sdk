@@ -1,3 +1,10 @@
+import type { API_ERROR_CODE } from './error-codes.generated';
+
+/** Codes the backend sends in `message`. */
+export { API_ERROR_CODE } from './error-codes.generated';
+
+export type ApiErrorCode = keyof typeof API_ERROR_CODE;
+
 /**
  * Codes the SDK raises itself, next to the backend's (`ORDER_NOT_FOUND`, `INVALID_API_KEY`...).
  * The backend also answers `VALIDATION_ERROR`; only its answer carries `details`.
@@ -16,7 +23,7 @@ export const SDK_ERROR = {
 } as const;
 
 /** Backend code of `orders.create` when the buyer already holds this free ticket. */
-export const FREE_TICKET_ALREADY_CLAIMED = 'FREE_TICKET_ALREADY_CLAIMED';
+export const FREE_TICKET_ALREADY_CLAIMED = 'FREE_TICKET_ALREADY_CLAIMED' satisfies ApiErrorCode;
 
 /** What the backend adds to a `FREE_TICKET_ALREADY_CLAIMED` answer: the claim that already exists. */
 export interface FreeTicketClaim {
