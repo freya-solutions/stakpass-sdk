@@ -43,11 +43,10 @@ export const ORDER = {
     pendingRefund: false,
 };
 
-/** A waiting-room answer: the turn has come, or the key's orders are not checked yet. */
+/** A waiting-room answer: the turn has come. */
 export const ADMITTED = {
     body: {
         status: 'ADMITTED',
-        enforced: false,
         token: 'wr_token',
         pollAfterSeconds: 5,
         tickets: [],
