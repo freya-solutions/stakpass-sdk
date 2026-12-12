@@ -28,8 +28,6 @@ export interface QueueStock {
 
 export interface QueueState extends QueueStock {
     status: QueueStatus;
-    /** False while orders of this site are not checked yet: create them at once. Join only. */
-    enforced?: boolean;
     token?: string;
     /** Entries ahead, when waiting or paused. */
     position?: number;
@@ -90,16 +88,15 @@ export class QueueResource {
     }
 
     /**
-     * Resolves with the token once the turn has come (or at once when this site's orders are not
-     * checked yet). Rejects with `WAITING_ROOM_ENTRY_EXPIRED` once the place is lost, with
-     * `WAITING_ROOM_CLOSED` when nothing is on sale.
+     * Resolves with the token once the turn has come. Rejects with `WAITING_ROOM_ENTRY_EXPIRED` once
+     * the place is lost, with `WAITING_ROOM_CLOSED` when nothing is on sale.
      */
     async waitForTurn(options: WaitOptions = {}): Promise<string | undefined> {
         this.assertBrowser();
         this.stopCheckIns();
         let state = this.state ?? (await this.poll(options.signal));
         while (true) {
-            if (state.enforced === false || state.status === 'ADMITTED') {
+            if (state.status === 'ADMITTED') {
                 return state.token ?? this.token();
             }
             if (state.status === 'CLOSED') {
@@ -210,8 +207,7 @@ export class QueueResource {
     }
 
     private saveState(state: QueueState) {
-        const enforced = state.enforced ?? this.state?.enforced;
-        this.state = { ...state, ...(enforced !== undefined && { enforced }) };
+        this.state = state;
         if (state.token) {
             this.tokens.set(this.storeId, state.token, QUEUE_TOKEN_TTL_MS);
         } else if (state.status === 'ENTRY_EXPIRED') {

@@ -82,8 +82,10 @@ export class OrdersResource {
      * One order holds at most `MAX_RESERVED_TICKETS_PER_ORDER` tickets (`ORDER_TOO_MANY_RESERVED_TICKETS`).
      * With a browser key the call first waits for the buyer's turn in the event's waiting room,
      * checking in as told and calling `onWaiting`, `onPaused`, `onSoldOut` or `onEntryExpired`; it
-     * never sends the order twice. The answer carries `accessToken` once; the SDK keeps it. With a
-     * secret key, pass the token the page got (`waitingRoomToken`); the call is safe to retry: the
+     * never sends the order twice. One admitted turn makes one order: a further order waits for a new
+     * turn. The answer carries `accessToken` once; the SDK keeps it. With a
+     * secret key, pass the token the page got (`waitingRoomToken`) from any publishable key of the
+     * same event; the call is safe to retry: the
      * same idempotency key returns the same order for as long as the order exists.
      * The buyer's verification token (`buyer.verificationToken`, else the one held for the address)
      * is sent along. A 403 `BUYER_VERIFICATION_INVALID` drops the held token: verify the address
@@ -126,7 +128,7 @@ export class OrdersResource {
         return order;
     }
 
-    /** Waits for the turn, then sends once; a lapsed turn rejoins the line with the same selection. */
+    /** Waits for the turn, then sends once; a lapsed or used turn rejoins the line with the same selection. */
     private async createInTurn(
         send: (waitingRoomToken: string | undefined) => Promise<PartnerOrder>,
         options: CreateOrderOptions,
@@ -142,7 +144,10 @@ export class OrdersResource {
                     if (!(error instanceof StakPassError)) {
                         throw error;
                     }
-                    if (error.code === 'WAITING_ROOM_TURN_EXPIRED') {
+                    if (
+                        error.code === 'WAITING_ROOM_TURN_EXPIRED' ||
+                        error.code === 'WAITING_ROOM_TURN_USED'
+                    ) {
                         await this.queue.rejoin(options.signal);
                     } else if (error.code === 'WAITING_ROOM_NOT_ADMITTED') {
                         this.queue.forgetState();

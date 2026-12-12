@@ -7,7 +7,6 @@ const buyer = { email: 'a@b.co' };
 const state = (status: string, extra: Record<string, unknown> = {}) => ({
     body: {
         status,
-        enforced: true,
         token: `wr_${status}`,
         pollAfterSeconds: 0,
         tickets: [],
@@ -38,7 +37,7 @@ describe('waiting room', () => {
         expect(onPaused).toHaveBeenCalledTimes(1);
     });
 
-    it('creates at once while the check is off for the key', async () => {
+    it('creates the order at once when admitted on join', async () => {
         const { fetch, calls } = fakeFetch(ADMITTED, { status: 201, body: ORDER });
         const sp = StakPass.init({ publishableKey: PUBLISHABLE, fetch, ...quiet });
         await sp.orders.create({ buyer });
@@ -65,6 +64,37 @@ describe('waiting room', () => {
         ).toEqual(['POST waiting-room', 'POST orders', 'POST waiting-room', 'POST orders']);
         expect(calls[2]?.init.headers['X-Waiting-Room-Token']).toBeUndefined();
         expect(calls[3]?.init.headers['X-Waiting-Room-Token']).toBe('wr_again');
+    });
+
+    it('rejoins the line for a second order once the turn made one', async () => {
+        const { fetch, calls } = fakeFetch(
+            state('ADMITTED'),
+            { status: 201, body: ORDER },
+            {
+                status: 429,
+                body: { message: 'WAITING_ROOM_TURN_USED' },
+                headers: { 'retry-after': '5' },
+            },
+            state('ADMITTED', { token: 'wr_again' }),
+            { status: 201, body: ORDER },
+        );
+        const sp = StakPass.init({ publishableKey: PUBLISHABLE, fetch, ...quiet });
+        await sp.orders.create({ buyer });
+        await sp.orders.create({ buyer });
+        expect(
+            calls.map(
+                (call) => `${call.init.method} ${new URL(call.url).pathname.split('/').pop()}`,
+            ),
+        ).toEqual([
+            'POST waiting-room',
+            'POST orders',
+            'POST orders',
+            'POST waiting-room',
+            'POST orders',
+        ]);
+        expect(calls[2]?.init.headers['X-Waiting-Room-Token']).toBe('wr_ADMITTED');
+        expect(calls[3]?.init.headers['X-Waiting-Room-Token']).toBeUndefined();
+        expect(calls[4]?.init.headers['X-Waiting-Room-Token']).toBe('wr_again');
     });
 
     it('stops with WAITING_ROOM_ENTRY_EXPIRED once the place is lost', async () => {
