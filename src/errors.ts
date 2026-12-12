@@ -86,7 +86,7 @@ export function freeTicketClaim(error: unknown): FreeTicketClaim | undefined {
 
 const HTTP_BAD_REQUEST = 400;
 
-/** The backend puts its code in `message`, or in `error` when `message` is empty (rate limits). */
+/** The backend puts its code in `message`. */
 export function errorFromResponse(
     status: number,
     body: unknown,
@@ -111,8 +111,6 @@ export function errorFromResponse(
         }
         if (typeof message === 'string' && message) {
             code = message;
-        } else if (typeof error === 'string' && error) {
-            code = error;
         }
     }
     const retryAfter = Number(headers.retryAfter);

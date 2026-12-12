@@ -1,7 +1,7 @@
 import type { HttpClient } from './http';
 import type { BuyerVerification, CallOptions, OkResponse } from './types';
 
-export function normalizeEmail(email: string) {
+function normalizeEmail(email: string) {
     return email.trim().toLowerCase();
 }
 

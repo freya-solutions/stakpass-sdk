@@ -17,7 +17,7 @@ export interface Watch<T> {
     done: Promise<T>;
 }
 
-export interface PollConfig<T> {
+interface PollConfig<T> {
     read: (signal: AbortSignal) => Promise<T>;
     isDone: (value: T) => boolean;
     /** Called when `changeKey(value)` differs from the previous poll. */

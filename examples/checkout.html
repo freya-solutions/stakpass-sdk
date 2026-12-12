@@ -30,7 +30,7 @@
                     const item = document.createElement('li');
                     const add = document.createElement('button');
                     add.type = 'button';
-                    add.textContent = `${ticket.title} — ${ticket.price} (add)`;
+                    add.textContent = `${ticket.title} - ${ticket.effectivePrice} (add)`;
                     add.onclick = () => {
                         cart.addTicket(ticket.id);
                         status(`Total: ${cart.totals({ tickets }).total}`);

@@ -4,7 +4,13 @@ export type EventStatus = 'DRAFTED' | 'PUBLISHED' | 'ENDED' | 'ARCHIVED';
 export type EventType = 'LIVE' | 'ONLINE';
 export type TicketType = 'NORMAL' | 'GUEST';
 export type DiscountType = 'FIXED' | 'PERCENTAGE';
-export type PaymentProvider = 'CASH' | 'STRIPE' | 'KKIAPAY' | 'FEDAPAY' | 'PAYDUNYA';
+export type PaymentProvider =
+    | 'CASH'
+    | 'STRIPE'
+    | 'KKIAPAY'
+    | 'KKIAPAY_DIRECT'
+    | 'FEDAPAY'
+    | 'PAYDUNYA';
 /** Providers a partner site can start a payment with. */
 export type OnlinePaymentProvider = Extract<PaymentProvider, 'KKIAPAY' | 'STRIPE'>;
 export type OrderStatus = 'INIT' | 'PENDING' | 'PAID' | 'REFUND' | 'CANCELLED' | 'EXPIRED';
@@ -52,12 +58,24 @@ export interface PartnerTicket {
     title: string;
     description: string | null;
     price: number;
+    /** Reduced price charged instead of `price` while the discount window is open. */
+    discountPrice: number | null;
+    discountStartsAt: string | null;
+    discountEndsAt: string | null;
+    /** Amount charged per unit right now. */
+    effectivePrice: number;
+    /** Regular price while a discount is active, else null. */
+    originalPrice: number | null;
+    /** Whole-number percentage off, 0 when no discount. */
+    discountPercent: number;
     capacity: number | null;
     soldCount: number;
     /** Held by unpaid orders. */
     reservedCount: number;
     /** Left for sale now, null when unlimited. Older API versions omit it: `capacity - soldCount - reservedCount`. */
     remaining?: number | null;
+    /** Display order within the event, ascending. */
+    position: number;
     type: TicketType;
     /** False when the ticket is listed but cannot be bought now. */
     salesOpen: boolean;
@@ -186,6 +204,8 @@ export interface PartnerUserTicket {
     id: string;
     /** What the entrance scan reads. */
     code: string;
+    /** Readable code to show the buyer, read aloud at the entrance. Cannot be scanned. */
+    shortCode: string | null;
     status: UserTicketStatus;
     ticketId: string;
     orderId: string;

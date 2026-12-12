@@ -68,10 +68,10 @@ describe('requests', () => {
         expect(failure.data).toBeUndefined();
     });
 
-    it('reads the rate-limit code from `error` when `message` is empty', async () => {
+    it('reads the rate-limit code from `message`', async () => {
         const { fetch } = fakeFetch({
             status: 429,
-            body: { statusCode: 429, message: null, error: 'RATE_LIMIT_EXCEEDED' },
+            body: { statusCode: 429, message: 'RATE_LIMIT_EXCEEDED' },
             headers: { 'retry-after': '60' },
         });
         const sp = StakPass.init({ secretKey: SECRET, fetch, ...options });
@@ -89,7 +89,7 @@ describe('retries', () => {
         const { fetch, calls } = fakeFetch(
             {
                 status: 429,
-                body: { message: null, error: 'RATE_LIMIT_EXCEEDED' },
+                body: { statusCode: 429, message: 'RATE_LIMIT_EXCEEDED' },
                 headers: { 'retry-after': '0' },
             },
             { body: { recorded: true } },
