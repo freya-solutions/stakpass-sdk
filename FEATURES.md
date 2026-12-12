@@ -90,6 +90,7 @@ Le total du panier est indicatif. Le backend reste la référence : le montant d
 
 Helpers (sous-chemin `@stakpass/sdk/browser`) :
 - **kkiapay** : charge le widget, l'ouvre, puis lance `watch` jusqu'au statut final.
+  Rejette quand l'acheteur ferme le widget : avec `PAYMENT_FAILED` si l'opérateur a refusé le paiement auparavant (`data.transactionId` : la transaction kkiapay refusée, si le widget la fournit), avec `PAYMENT_CLOSED` sinon. Un nouvel essai réussi dans le widget compte comme payé. Message à afficher dans ce cas, par exemple : « Paiement refusé par l'opérateur, essayez un autre moyen de paiement ».
 - **Stripe** : redirige vers l'URL de paiement. `returnUrl` est obligatoire et doit correspondre aux sites autorisés de la clé.
 
 ## 7. Robustesse

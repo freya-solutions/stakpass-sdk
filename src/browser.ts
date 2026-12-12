@@ -17,13 +17,13 @@ const KKIAPAY_SCRIPT = 'https://cdn.kkiapay.me/k.js';
 interface kkiapayGlobals {
     openKkiapayWidget(options: Record<string, unknown>): void;
     addSuccessListener(listener: (response: { transactionId?: string }) => void): void;
-    addFailedListener(listener: (response?: unknown) => void): void;
+    addFailedListener(listener: (response?: { transactionId?: string }) => void): void;
     addKkiapayCloseListener(listener: () => void): void;
 }
 
 type kkiapayHandlers = {
     success: (response: { transactionId?: string }) => void;
-    failed: () => void;
+    failed: (response?: { transactionId?: string }) => void;
     close: () => void;
 };
 
@@ -49,10 +49,10 @@ function loadkkiapay(): Promise<kkiapayGlobals> {
                 globals.addFailedListener &&
                 globals.addKkiapayCloseListener
             ) {
-                // The widget keeps every listener it is given: register once, dispatch to the
+                // k.js keeps only the last listener of each kind: register once, dispatch to the
                 // payment in progress.
                 globals.addSuccessListener((response) => handlers?.success(response));
-                globals.addFailedListener(() => handlers?.failed());
+                globals.addFailedListener((response) => handlers?.failed(response));
                 globals.addKkiapayCloseListener(() => handlers?.close());
                 resolve(globals as kkiapayGlobals);
                 return;
@@ -94,8 +94,11 @@ export interface kkiapayResult {
 
 /**
  * Opens the kkiapay widget for a `KKIAPAY` initiation. Resolves when the buyer pays. Rejects with
- * `PAYMENT_CLOSED` when the widget is closed or the payment fails. A paid widget does not mean a
- * paid order: confirm with `orders.waitForPayment`, which `checkout` does.
+ * `PAYMENT_CLOSED` when the buyer closes the widget, and with `PAYMENT_FAILED` when the buyer
+ * closes it after the operator refused the payment; its `data.transactionId` is kkiapay's
+ * transaction, when the widget sends it. A retry inside the widget that succeeds resolves as paid.
+ * Tell the buyer, for instance: "Payment refused by the operator, try another payment method."
+ * A paid widget does not mean a paid order: confirm with `orders.waitForPayment`, which `checkout` does.
  * The page's Content-Security-Policy must allow `https://cdn.kkiapay.me` and kkiapay's frames.
  */
 export async function payWithkkiapay(
@@ -114,24 +117,29 @@ export async function payWithkkiapay(
     );
 
     return new Promise<kkiapayResult>((resolve, reject) => {
-        let settled = false;
-        const closed = () => {
-            if (!settled) {
-                settled = true;
-                reject(
-                    new StakPassError(SDK_ERROR.PAYMENT_CLOSED, 0, 'The payment was not completed'),
-                );
-            }
-        };
+        let refusal: StakPassError | undefined;
         handlers = {
-            success: (response) => {
-                if (!settled) {
-                    settled = true;
-                    resolve({ transactionId: response?.transactionId });
-                }
+            success: (response) => resolve({ transactionId: response?.transactionId }),
+            failed: (response) => {
+                refusal = new StakPassError(
+                    SDK_ERROR.PAYMENT_FAILED,
+                    0,
+                    'The operator refused the payment',
+                    undefined,
+                    undefined,
+                    undefined,
+                    response?.transactionId ? { transactionId: response.transactionId } : undefined,
+                );
             },
-            failed: closed,
-            close: closed,
+            close: () =>
+                reject(
+                    refusal ??
+                        new StakPassError(
+                            SDK_ERROR.PAYMENT_CLOSED,
+                            0,
+                            'The buyer closed the widget',
+                        ),
+                ),
         };
         widget.openKkiapayWidget({
             amount: metadata.amount,
@@ -167,6 +175,7 @@ export interface CheckoutOptions extends PollOptions {
  * until the backend sees it paid. Otherwise, KKIAPAY: starts the payment, opens the widget, then waits until the
  * backend sees the order paid and resolves with it. STRIPE: starts the payment and redirects; the
  * promise never settles, read the result with `parsePaymentReturn` on the return page.
+ * Rejects with the errors of `payWithkkiapay`, `PAYMENT_CLOSED` and `PAYMENT_FAILED` included.
  */
 export async function checkout(
     sp: StakPass,
