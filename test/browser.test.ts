@@ -10,15 +10,18 @@ const metadata = {
     stateData: { orderId: 'order_1' },
 };
 
-/** A page whose script tag "loads" the widget at once; `outcome` decides how a payment ends. */
-function pageWithWidget(outcome: 'success' | 'closed') {
+/** A page whose script tag "loads" the widget at once; `events` is what the widget fires, in order. */
+function pageWithWidget(...events: Array<'success' | 'failed' | 'close'>) {
     const scope = globalThis as Record<string, unknown>;
     const listeners: Record<string, (arg?: unknown) => void> = {};
+    const responses = {
+        success: { transactionId: 'tx_1' },
+        failed: { transactionId: 'tx_2', reason: { message: 'declined' } },
+        close: undefined,
+    };
     const open = vi.fn(() => {
-        if (outcome === 'success') {
-            listeners.success?.({ transactionId: 'tx_1' });
-        } else {
-            listeners.close?.();
+        for (const event of events) {
+            listeners[event]?.(responses[event]);
         }
     });
     const script: { src?: string; onload?: () => void; onerror?: () => void } = {};
@@ -89,10 +92,37 @@ describe('kkiapay widget', () => {
     });
 
     it('rejects when the buyer closes the widget', async () => {
-        const page = pageWithWidget('closed');
+        const page = pageWithWidget('close');
         restore = page.restore;
         const { payWithkkiapay } = await freshBrowserModule();
         await expect(payWithkkiapay(metadata)).rejects.toMatchObject({ code: 'PAYMENT_CLOSED' });
+    });
+
+    it('rejects with the refused transaction when the buyer closes the widget after a refusal', async () => {
+        const page = pageWithWidget('failed', 'close');
+        restore = page.restore;
+        const { payWithkkiapay } = await freshBrowserModule();
+        const error = await payWithkkiapay(metadata).catch((caught: unknown) => caught);
+        expect(error).toMatchObject({ code: 'PAYMENT_FAILED' });
+        expect((error as { data: object }).data).toEqual({ transactionId: 'tx_2' });
+    });
+
+    it('resolves as paid when a retry inside the widget succeeds after a refusal', async () => {
+        const page = pageWithWidget('failed', 'success');
+        restore = page.restore;
+        const { payWithkkiapay } = await freshBrowserModule();
+        await expect(payWithkkiapay(metadata)).resolves.toEqual({ transactionId: 'tx_1' });
+    });
+
+    it('checkout passes a refused payment on as PAYMENT_FAILED', async () => {
+        const page = pageWithWidget('failed', 'close');
+        restore = page.restore;
+        const { checkout } = await freshBrowserModule();
+        const { fetch } = fakeFetch({ body: ORDER }, { body: { provider: 'KKIAPAY', metadata } });
+        const sp = StakPass.init({ publishableKey: PUBLISHABLE, fetch, autoTrackView: false });
+        await expect(
+            checkout(sp, 'order_1', { provider: 'KKIAPAY', intervalMs: 1, maxIntervalMs: 2 }),
+        ).rejects.toMatchObject({ code: 'PAYMENT_FAILED', data: { transactionId: 'tx_2' } });
     });
 
     it('needs a page', async () => {

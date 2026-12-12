@@ -20,6 +20,7 @@ export const SDK_ERROR = {
     VALIDATION_ERROR: 'VALIDATION_ERROR',
     WIDGET_UNAVAILABLE: 'WIDGET_UNAVAILABLE',
     PAYMENT_CLOSED: 'PAYMENT_CLOSED',
+    PAYMENT_FAILED: 'PAYMENT_FAILED',
 } as const;
 
 /** Backend code of `orders.create` when the buyer already holds this free ticket. */

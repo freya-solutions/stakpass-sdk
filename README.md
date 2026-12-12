@@ -60,6 +60,24 @@ if (back?.payment === 'success') {
 }
 ```
 
+With kkiapay, `checkout` and `payWithkkiapay` reject when the buyer closes the widget: with `PAYMENT_FAILED` if the mobile-money operator refused the payment before, `PAYMENT_CLOSED` otherwise. `error.data.transactionId` holds the refused kkiapay transaction when the widget sends one. A retry inside the widget that succeeds counts as paid. Tell the buyer which one happened:
+
+```ts
+import { SDK_ERROR, StakPassError } from '@stakpass/sdk';
+
+try {
+    await checkout(sp, order.id, { provider: 'KKIAPAY' });
+} catch (error) {
+    if (error instanceof StakPassError && error.code === SDK_ERROR.PAYMENT_FAILED) {
+        show('Payment refused by the operator, try another payment method.');
+    } else if (error instanceof StakPassError && error.code === SDK_ERROR.PAYMENT_CLOSED) {
+        show('Payment cancelled.');
+    } else {
+        throw error;
+    }
+}
+```
+
 Your page's Content-Security-Policy must allow `https://api.stakpass.com`, and for kkiapay `https://cdn.kkiapay.me` and its frames.
 
 ## Verify the buyer's email
@@ -119,7 +137,7 @@ Order statuses: `INIT`, `PENDING`, `PAID`, `REFUND`, `CANCELLED`, `EXPIRED`. The
 
 ### Errors
 
-Every failure is a `StakPassError { code, status, message, details?, retryAfter?, requestId? }`. `code` is one of the backend's codes, which `API_ERROR_CODE` lists (`ORDER_NOT_FOUND`, `INVALID_API_KEY`, `RATE_LIMIT_EXCEEDED`, `INSUFFICIENT_STOCK`, `PLAN_FEATURE_UNAVAILABLE`, …), one of `SDK_ERROR` (`NETWORK_ERROR`, `TIMEOUT`, `ABORTED`, `SECRET_KEY_IN_BROWSER`, `SERVER_ONLY`, …), or `HTTP_<status>` when the error body carries no message. A validation failure has code `VALIDATION_ERROR`. The SDK raises it for invalid input it catches itself (status 0, no `details`); the backend answers it with one `{ field, rule, message }` per failed rule in `details`. Quote `requestId` when you contact support. Extra fields the backend sends next to the code land in `data`. `orders.create` fails with `FREE_TICKET_ALREADY_CLAIMED` when the buyer already holds a free ticket; `freeTicketClaim(error)` returns `{ ticketId, orderId, orderStatus, userTicketId }` of the existing claim.
+Every failure is a `StakPassError { code, status, message, details?, retryAfter?, requestId? }`. `code` is one of the backend's codes, which `API_ERROR_CODE` lists (`ORDER_NOT_FOUND`, `INVALID_API_KEY`, `RATE_LIMIT_EXCEEDED`, `INSUFFICIENT_STOCK`, `PLAN_FEATURE_UNAVAILABLE`, …), one of `SDK_ERROR` (`NETWORK_ERROR`, `TIMEOUT`, `ABORTED`, `SECRET_KEY_IN_BROWSER`, `SERVER_ONLY`, `PAYMENT_CLOSED`, `PAYMENT_FAILED`, …), or `HTTP_<status>` when the error body carries no message. A validation failure has code `VALIDATION_ERROR`. The SDK raises it for invalid input it catches itself (status 0, no `details`); the backend answers it with one `{ field, rule, message }` per failed rule in `details`. Quote `requestId` when you contact support. Extra fields the backend sends next to the code land in `data`. `orders.create` fails with `FREE_TICKET_ALREADY_CLAIMED` when the buyer already holds a free ticket; `freeTicketClaim(error)` returns `{ ticketId, orderId, orderStatus, userTicketId }` of the existing claim.
 
 ### Retries and timeouts
 
