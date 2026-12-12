@@ -97,13 +97,13 @@ Helpers (sous-chemin `@stakpass/sdk/browser`) :
 - Timeout configurable, `AbortSignal` accepté sur chaque appel ; un appel ou une attente annulé rejette avec `ABORTED`.
 - Retry sur erreur réseau et sur 429 (en respectant `Retry-After`).
 - Pas de retry automatique sur `orders.create` en mode navigateur (pas d'idempotence côté navigateur) : une commande acceptée n'est jamais renvoyée. En mode serveur, le retry est sûr grâce à l'`Idempotency-Key`.
-- Erreurs typées : `StakPassError { code, status, message }`. Les codes sont exposés en constantes, par exemple `API_KEY_ORIGIN_NOT_ALLOWED`, `API_KEY_KIND_NOT_ALLOWED`, `API_KEY_NOT_FOUND`, `RATE_LIMITED`, `ORDER_NOT_FOUND`.
+- Erreurs typées : `StakPassError { code, status, message }`. Les codes sont exposés en constantes, par exemple `API_KEY_ORIGIN_NOT_ALLOWED`, `API_KEY_KIND_NOT_ALLOWED`, `INVALID_API_KEY`, `RATE_LIMIT_EXCEEDED`, `ORDER_NOT_FOUND`.
 - Une clé révoquée est refusée par le backend en moins de 60 s.
 
 ## 8. Sécurité
 
 - La clé n'apparaît jamais dans les logs ni dans les messages d'erreur du SDK.
-- Une clé publiable est liée aux sites autorisés : copiée ailleurs, elle est refusée par le backend.
+- Une clé publiable est liée aux sites autorisés : copiée ailleurs, elle est refusée par le backend (403 `API_KEY_ORIGIN_NOT_ALLOWED`). `http(s)://localhost` et `http(s)://127.0.0.1` peuvent être autorisés pour le développement local.
 - Aucune lecture de données personnelles d'autres acheteurs : les commandes du navigateur ne sont lisibles qu'avec leur token.
 - Compromis du `localStorage` : un script injecté dans la page partenaire peut lire les tokens stockés. Un token ne donne accès qu'à la commande pour laquelle il a été émis.
 

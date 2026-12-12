@@ -127,7 +127,7 @@ Network errors, 502/503/504 and 429 (when `Retry-After` is 10 s or less) are ret
 
 ## Security notes
 
-- A publishable key is public by design. The backend accepts it only from the sites listed on the key, and never sends or accepts cookies on this API.
+- A publishable key is public by design. The backend accepts it only from the sites listed on the key, and never sends or accepts cookies on this API. From any other site a call fails with `API_KEY_ORIGIN_NOT_ALLOWED` (403). For local development, the key may list `http://localhost:<port>` or `http://127.0.0.1:<port>` (HTTPS too); `returnUrl` stays HTTPS.
 - An order created from a page can only be read, paid and listed with the access token returned once at creation. The SDK keeps it in `localStorage` with an expiry (`orderTokenTtlMs`, 30 days by default), so the order stays readable from another tab, a link in an email or the payment return page. Without `localStorage` it falls back to `sessionStorage`, then memory. Losing the token makes the order unreadable (404).
 - Trade-off: a script injected into your page can read a token from `localStorage`. A token opens only the order it was issued for, never other orders or buyers.
 - A page can create guest orders for any email address; each order and payment attempt is rate-limited per visitor and per email.
