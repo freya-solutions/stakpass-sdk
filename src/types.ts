@@ -61,6 +61,8 @@ export interface PartnerTicket {
     type: TicketType;
     /** False when the ticket is listed but cannot be bought now. */
     salesOpen: boolean;
+    /** Free tickets only: whether one buyer may take this ticket more than once. */
+    allowMultiplePerBuyer: boolean;
 }
 
 export interface PartnerPack {
