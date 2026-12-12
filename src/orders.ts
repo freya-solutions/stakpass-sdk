@@ -30,6 +30,34 @@ const BUYER_VERIFICATION_INVALID = 'BUYER_VERIFICATION_INVALID';
 const ORDER_TOKEN_HEADER = 'X-Order-Token';
 const IDEMPOTENCY_HEADER = 'Idempotency-Key';
 
+/** The declared fields only: the backend refuses any other key. */
+function orderBody(input: CreateOrderInput, verificationToken: string | undefined) {
+    const { buyer, attendeeFormAnswers } = input;
+    return {
+        buyer: {
+            email: buyer.email,
+            name: buyer.name,
+            phone: buyer.phone,
+            verificationToken,
+            language: input.language,
+        },
+        tickets: (input.tickets ?? []).map(({ ticketId, quantity }) => ({ ticketId, quantity })),
+        packs: (input.packs ?? []).map(({ ticketPackId, quantity }) => ({
+            ticketPackId,
+            quantity,
+        })),
+        promoCode: input.promoCode,
+        vendorCode: input.vendorCode,
+        attendeeFormAnswers: attendeeFormAnswers && {
+            order: attendeeFormAnswers.order,
+            tickets: attendeeFormAnswers.tickets?.map(({ ticketId, answers }) => ({
+                ticketId,
+                answers,
+            })),
+        },
+    };
+}
+
 export class OrdersResource {
     constructor(
         private readonly http: HttpClient,
@@ -72,14 +100,7 @@ export class OrdersResource {
             this.http.request<PartnerOrder>({
                 method: 'POST',
                 path: 'orders',
-                body: {
-                    buyer: { ...input.buyer, verificationToken, language: input.language },
-                    tickets: input.tickets ?? [],
-                    packs: input.packs ?? [],
-                    promoCode: input.promoCode,
-                    vendorCode: input.vendorCode,
-                    attendeeFormAnswers: input.attendeeFormAnswers,
-                },
+                body: orderBody(input, verificationToken),
                 headers: {
                     ...(server && { [IDEMPOTENCY_HEADER]: idempotencyKey }),
                     [WAITING_ROOM_TOKEN_HEADER]: waitingRoomToken,

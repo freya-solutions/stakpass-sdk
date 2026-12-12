@@ -57,6 +57,38 @@ describe('orders with a secret key', () => {
         expect(body).not.toHaveProperty('language');
     });
 
+    it('sends only the declared fields of an order', async () => {
+        const { fetch, calls } = fakeFetch({ status: 201, body: ORDER });
+        const sp = StakPass.init({ secretKey: SECRET, fetch, ...quiet });
+        const extra = { internalRef: 'x' };
+        await sp.orders.create({
+            buyer: { ...buyer, phone: '+22990000000', verificationToken: 'vt', ...extra },
+            tickets: [{ ticketId: 't1', quantity: 1, ...extra }],
+            packs: [{ ticketPackId: 'p1', quantity: 2, ...extra }],
+            attendeeFormAnswers: {
+                order: { f1: 'a' },
+                tickets: [{ ticketId: 't1', answers: { f2: 'b' }, ...extra }],
+                ...extra,
+            },
+            language: 'EN',
+        } as Parameters<typeof sp.orders.create>[0]);
+        expect(JSON.parse(String(calls[0]?.init.body))).toEqual({
+            buyer: {
+                email: buyer.email,
+                name: buyer.name,
+                phone: '+22990000000',
+                verificationToken: 'vt',
+                language: 'EN',
+            },
+            tickets: [{ ticketId: 't1', quantity: 1 }],
+            packs: [{ ticketPackId: 'p1', quantity: 2 }],
+            attendeeFormAnswers: {
+                order: { f1: 'a' },
+                tickets: [{ ticketId: 't1', answers: { f2: 'b' } }],
+            },
+        });
+    });
+
     it('sends the attendee form answers', async () => {
         const { fetch, calls } = fakeFetch({ status: 201, body: ORDER });
         const sp = StakPass.init({ secretKey: SECRET, fetch, ...quiet });
