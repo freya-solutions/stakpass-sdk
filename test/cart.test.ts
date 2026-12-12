@@ -11,6 +11,7 @@ const ticket = (overrides: Partial<PartnerTicket> = {}): PartnerTicket => ({
     reservedCount: 0,
     type: 'NORMAL',
     salesOpen: true,
+    allowMultiplePerBuyer: false,
     ...overrides,
 });
 

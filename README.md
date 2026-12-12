@@ -96,7 +96,7 @@ const { data, total } = await sp.orders.list({ status: 'PAID' }); // secret keys
 |---|---|
 | `StakPass.init({ publishableKey \| secretKey, baseUrl?, timeoutMs?, maxRetries?, autoTrackView?, orderTokenTtlMs?, fetch? })` | Creates the client. `baseUrl` defaults to `https://api.stakpass.com`. `orderTokenTtlMs`: how long a page keeps an order's access token, 30 days by default. |
 | `sp.event.get()` | The event the key belongs to. |
-| `sp.tickets.list()` / `sp.packs.list()` | What is on sale. `salesOpen: false` means listed but not buyable now. `remaining` is what is left (null when unlimited); a pack's is also bounded by its tickets. |
+| `sp.tickets.list()` / `sp.packs.list()` | What is on sale. `salesOpen: false` means listed but not buyable now. `remaining` is what is left (null when unlimited); a pack's is also bounded by its tickets. A ticket's `allowMultiplePerBuyer` says whether one buyer may take a free ticket more than once. |
 | `sp.promo.validate(code)` | Checks a promo code. The order applies the discount. |
 | `sp.attendeeFormFields.list()` | Questions the organizer asks buyers, in order: `scope` `ORDER` (once per purchase) or `TICKET` (once per ticket, limited to `ticketIds` when not empty). Empty array when there is no form. PRO plan, otherwise 403 `PLAN_FEATURE_UNAVAILABLE`. |
 | `sp.track.view(input?)` / `sp.track.share(platform)` | Statistics. `platform` is `LINK`, `WHATSAPP`, `TWITTER` or `FACEBOOK`. |

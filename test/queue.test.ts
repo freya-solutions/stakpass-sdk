@@ -299,6 +299,7 @@ describe('reserved tickets', () => {
                     reservedCount: 0,
                     type: 'NORMAL' as const,
                     salesOpen: true,
+                    allowMultiplePerBuyer: false,
                 },
                 {
                     id: 't2',
@@ -310,6 +311,7 @@ describe('reserved tickets', () => {
                     reservedCount: 0,
                     type: 'NORMAL' as const,
                     salesOpen: true,
+                    allowMultiplePerBuyer: false,
                 },
             ],
             packs: [
@@ -345,6 +347,7 @@ describe('reserved tickets', () => {
                     reservedCount: 4,
                     type: 'NORMAL' as const,
                     salesOpen: true,
+                    allowMultiplePerBuyer: false,
                 },
             ],
         };
