@@ -9,7 +9,7 @@ const MS_PER_SECOND = 1000;
 const SERVICE_UNAVAILABLE_STATUSES = [502, 503, 504];
 const TOO_MANY_REQUESTS = 429;
 
-export interface HttpConfig {
+interface HttpConfig {
     baseUrl: string;
     apiKey: string;
     timeoutMs: number;
@@ -17,7 +17,7 @@ export interface HttpConfig {
     fetch: typeof fetch;
 }
 
-export interface HttpRequest {
+interface HttpRequest {
     method?: 'GET' | 'POST';
     path: string;
     query?: Record<string, string | number | undefined>;

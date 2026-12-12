@@ -8,7 +8,7 @@ interface Entry {
     expiresAt: number;
 }
 
-export interface TokenStoreOptions {
+interface TokenStoreOptions {
     /** Storage key prefix; the id is appended. */
     prefix: string;
     /** Lifetime of an entry when `set` is given none. */

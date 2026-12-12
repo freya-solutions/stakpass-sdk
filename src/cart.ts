@@ -167,7 +167,7 @@ export class Cart {
         let subtotal = 0;
         for (const [ticketId, quantity] of this.tickets) {
             const ticket = catalog.tickets.find((candidate) => candidate.id === ticketId);
-            subtotal += (ticket?.price ?? 0) * quantity;
+            subtotal += (ticket?.effectivePrice ?? 0) * quantity;
         }
         for (const [packId, quantity] of this.packs) {
             const pack = catalog.packs?.find((candidate) => candidate.id === packId);

@@ -6,12 +6,19 @@ const ticket = (overrides: Partial<PartnerTicket> = {}): PartnerTicket => ({
     title: 'Standard',
     description: null,
     price: 5000,
+    discountPrice: null,
+    discountStartsAt: null,
+    discountEndsAt: null,
+    effectivePrice: 5000,
+    originalPrice: null,
+    discountPercent: 0,
     capacity: 100,
     soldCount: 10,
     reservedCount: 0,
     type: 'NORMAL',
     salesOpen: true,
     allowMultiplePerBuyer: false,
+    position: 0,
     ...overrides,
 });
 
@@ -56,6 +63,21 @@ describe('cart', () => {
         expect(cart.totals(catalog, { discountType: 'FIXED', discountValue: 50_000 }).total).toBe(
             0,
         );
+    });
+
+    it('prices a discounted ticket at its effective price', () => {
+        const discounted = ticket({
+            discountPrice: 3000,
+            effectivePrice: 3000,
+            originalPrice: 5000,
+            discountPercent: 40,
+        });
+        const cart = createCart({ tickets: [{ ticketId: 't1', quantity: 2 }] });
+        expect(cart.totals({ tickets: [discounted] })).toEqual({
+            subtotal: 6000,
+            discount: 0,
+            total: 6000,
+        });
     });
 
     it('counts the tickets a pack holds', () => {
