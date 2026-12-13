@@ -8,7 +8,7 @@ const args = process.argv.slice(2);
 const checkOnly = args.includes('--check');
 const catalogPath =
     args.find((arg) => arg !== '--check') ??
-    join(root, '../stakpass-backend/libs/core/error-codes/error-codes.json');
+    join(root, '../stakpass-backend/libs/shared/error-codes/error-codes.json');
 
 const codes = JSON.parse(readFileSync(catalogPath, 'utf8'));
 if (
