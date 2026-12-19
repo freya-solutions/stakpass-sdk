@@ -1,5 +1,10 @@
 import type { HttpClient } from './http';
-import type { BuyerVerification, CallOptions, OkResponse } from './types';
+import type {
+    BuyerVerification,
+    BuyerVerificationConfirmOptions,
+    BuyerVerificationStartOptions,
+    OkResponse,
+} from './types';
 
 function normalizeEmail(email: string) {
     return email.trim().toLowerCase();
@@ -41,29 +46,40 @@ export class BuyerVerificationResource {
     ) {}
 
     /**
-     * Mails a 6-digit code, valid 10 minutes. A new code replaces the previous one. The answer is the
-     * same whether or not the address has an account. Allow one call per minute and five per hour per
-     * address: block "resend" for 60 s after a success.
+     * Mails a 6-digit code, valid 10 minutes, in `language`. A new code replaces the previous one.
+     * The answer is the same whether or not the address has an account. Allow one call per minute and
+     * five per hour per address: block "resend" for 60 s after a success.
      */
-    start(email: string, options: CallOptions = {}) {
+    start(email: string, options: BuyerVerificationStartOptions = {}) {
         return this.http.request<OkResponse>({
             method: 'POST',
+            service: 'account',
             path: 'buyer-verification/start',
-            body: { email: normalizeEmail(email) },
+            body: { email: normalizeEmail(email), language: options.language },
             signal: options.signal,
         });
     }
 
     /**
      * Exchanges the code for a verification token. The SDK keeps it in memory and `orders.create`
-     * sends it for this address. Fails with 400 `OTP_INVALID` on a wrong or expired code; after five
-     * wrong tries the code is burnt and `start` must be called again. Never loop on this call.
+     * sends it for this address. When no account exists for the address, one is created, already
+     * verified, with `name`, `phone` and `language`. Fails with 400 `OTP_INVALID` on a wrong or expired
+     * code, and with 409 `BUYER_UNAVAILABLE` when the address belongs to an account being deleted or
+     * deleted. After five wrong tries the code is burnt and `start` must be called again. Never loop on
+     * this call.
      */
-    async confirm(email: string, otp: string, options: CallOptions = {}) {
+    async confirm(email: string, otp: string, options: BuyerVerificationConfirmOptions = {}) {
         const verification = await this.http.request<BuyerVerification>({
             method: 'POST',
+            service: 'account',
             path: 'buyer-verification/confirm',
-            body: { email: normalizeEmail(email), otp },
+            body: {
+                email: normalizeEmail(email),
+                otp,
+                name: options.name,
+                phone: options.phone,
+                language: options.language,
+            },
             signal: options.signal,
         });
         this.tokens.set(email, verification);

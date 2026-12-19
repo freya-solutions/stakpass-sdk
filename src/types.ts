@@ -229,15 +229,19 @@ export type PaymentInitiation =
     | { provider: 'KKIAPAY'; metadata: kkiapayMetadata }
     | { provider: 'STRIPE'; metadata: StripeMetadata };
 
+/** Prefills the kkiapay widget. Not sent with the order. */
+export interface PaymentBuyer {
+    email: string;
+    name?: string;
+    phone?: string;
+}
+
 export interface Buyer {
     /** Where the tickets are sent. */
     email: string;
-    /** Used only when the account is created by this order. */
-    name?: string;
-    phone?: string;
     /**
      * Proof that the buyer owns `email`, from `buyerVerification.confirm`. Left out, `orders.create`
-     * uses the token the SDK holds for this address.
+     * uses the token the SDK holds for this address. One of the two is required.
      */
     verificationToken?: string;
 }
@@ -270,6 +274,20 @@ export interface PayInput {
     provider: OnlinePaymentProvider;
     /** HTTPS page the buyer returns to. Required for STRIPE, and its origin must be a site of the key. */
     returnUrl?: string;
+}
+
+export interface BuyerVerificationStartOptions extends CallOptions {
+    /** Language of the code email. */
+    language?: Language;
+}
+
+export interface BuyerVerificationConfirmOptions extends CallOptions {
+    /** Used only when no account exists for the address: the account is created verified with it. */
+    name?: string;
+    /** Used only when no account exists for the address. */
+    phone?: string;
+    /** Language of the account's emails, used only when it is created. */
+    language?: Language;
 }
 
 export interface BuyerVerification {

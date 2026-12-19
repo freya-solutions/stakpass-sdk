@@ -35,9 +35,11 @@ const tickets = await sp.tickets.list();
 const cart = createCart().addTicket(tickets[0].id, 2);
 console.log(cart.validate({ tickets }), cart.totals({ tickets }));
 
-// 1. Create the order. The SDK stores its access token, so other tabs and later visits can read it.
+// 1. Verify the buyer's email, then create the order. The SDK stores its access token, so other tabs and later visits can read it.
+await sp.buyerVerification.start('ada@example.com');
+await sp.buyerVerification.confirm('ada@example.com', codeTypedByTheBuyer, { name: 'Ada' });
 const order = await sp.orders.create({
-    buyer: { email: 'ada@example.com', name: 'Ada' },
+    buyer: { email: 'ada@example.com' },
     ...cart.toOrderItems(),
 });
 
@@ -85,12 +87,12 @@ Your page's Content-Security-Policy must allow `https://api.stakpass.com`, and f
 ```ts
 const sp = StakPass.init({ publishableKey: 'spk_pub_…' });
 
-await sp.buyerVerification.start('ada@example.com');
-await sp.buyerVerification.confirm('ada@example.com', codeTypedByTheBuyer); // 400 OTP_INVALID: ask again
+await sp.buyerVerification.start('ada@example.com', { language: 'EN' });
+await sp.buyerVerification.confirm('ada@example.com', codeTypedByTheBuyer, { name: 'Ada' }); // 400 OTP_INVALID: ask again
 await sp.orders.create({ buyer: { email: 'ada@example.com' }, ...cart.toOrderItems() });
 ```
 
-`orders.create` sends the token held for the buyer's address. On 403 `BUYER_VERIFICATION_INVALID` the token is dropped: verify again. The backend does not require the token: check `sp.buyerVerification.isVerified(email)` before ordering if your page needs it.
+Every order needs a verified buyer. `orders.create` sends the token held for the buyer's address, or `buyer.verificationToken`; without one it fails at once with `BUYER_NOT_VERIFIED`, before any request. Check `sp.buyerVerification.isVerified(email)` before ordering if your page needs it. On 403 `BUYER_VERIFICATION_INVALID` the token is dropped: verify again. `confirm` creates the account, already verified, when the address has none, with the `name`, `phone` and `language` given; an existing account keeps its own name. On 409 `BUYER_UNAVAILABLE` the address belongs to an account being deleted or deleted.
 
 ## On a server
 
@@ -98,6 +100,9 @@ await sp.orders.create({ buyer: { email: 'ada@example.com' }, ...cart.toOrderIte
 import { StakPass } from '@stakpass/sdk';
 
 const sp = StakPass.init({ secretKey: process.env.STAKPASS_SECRET_KEY });
+
+await sp.buyerVerification.start('ada@example.com');
+await sp.buyerVerification.confirm('ada@example.com', codeTypedByTheBuyer); // see "Verify the buyer's email"
 
 const order = await sp.orders.create({
     buyer: { email: 'ada@example.com' },
@@ -118,7 +123,7 @@ const { data, total } = await sp.orders.list({ status: 'PAID' }); // secret keys
 | `sp.promo.validate(code)` | Checks a promo code. The order applies the discount. |
 | `sp.attendeeFormFields.list()` | Questions the organizer asks buyers, in order: `scope` `ORDER` (once per purchase) or `TICKET` (once per ticket, limited to `ticketIds` when not empty). Empty array when there is no form. PRO plan, otherwise 403 `PLAN_FEATURE_UNAVAILABLE`. |
 | `sp.track.view(input?)` / `sp.track.share(platform)` | Statistics. `platform` is `LINK`, `WHATSAPP`, `TWITTER` or `FACEBOOK`. |
-| `sp.buyerVerification.start(email)` / `confirm(email, otp)` | Mails a 6-digit code (10 min), then exchanges it for a single-use token (30 min). The SDK keeps the token in memory and `orders.create` sends it. Wait 60 s before resending; 5 wrong codes burn it. |
+| `sp.buyerVerification.start(email, { language? })` / `confirm(email, otp, { name?, phone?, language? })` | Mails a 6-digit code (10 min), then exchanges it for a single-use token (30 min). The SDK keeps the token in memory and `orders.create` sends it. Wait 60 s before resending; 5 wrong codes burn it. |
 | `sp.orders.create({ buyer, tickets?, packs?, promoCode?, vendorCode?, attendeeFormAnswers?, language? })` | Creates an order in `INIT` status. Its tickets are held for 15 minutes (`holdExpiresAt`), pushed 15 minutes later by each `pay`, up to 45 minutes after creation; unpaid, it becomes `EXPIRED`. At most `MAX_RESERVED_TICKETS_PER_ORDER` tickets held (`ORDER_TOO_MANY_RESERVED_TICKETS`). With a publishable key it first waits for the buyer's turn in the event's waiting room (`onWaiting`, `onPaused`, `onSoldOut`, `onEntryExpired` in the options) and the order is never resent once accepted, after a network failure or a timeout (a waiting-room refusal created nothing and is retried, `WAITING_ROOM_BUSY` for up to 2 minutes); `WAITING_ROOM_ORDER_IN_PROGRESS` (409) means a double submit on the same entry. One admitted turn makes one order: once an order is created, a further order needs a new turn (`WAITING_ROOM_TURN_USED`, 429), while changing the open order's selection does not; on `WAITING_ROOM_TURN_USED` or `WAITING_ROOM_TURN_EXPIRED` the SDK rejoins the line with the same callbacks. A token is bound to the publishable key that joined: a publishable key orders only with its own tokens; with a secret key pass the page's token as `waitingRoomToken`, joined by any publishable key of the same event. Tokens issued before the waiting room was always on are refused: the buyer rejoins. `language`: `'EN'` or `'FR'`, left out when not set. `attendeeFormAnswers: { order?, tickets? }`: `order` maps ORDER question ids to values; `tickets` holds exactly one `{ ticketId, answers }` per issued ticket targeted by a question (two tickets `t1` = two entries, packs expanded). Values: string (TEXT, LONG_TEXT, EMAIL, PHONE, SELECT, DATE `YYYY-MM-DD`), number, boolean (required CHECKBOX must be `true`), string array (MULTI_SELECT). Skip it when the event has no form. 400 codes: `ATTENDEE_FORM_ANSWER_REQUIRED`, `_INVALID`, `_UNKNOWN_FIELD`, `_TICKETS_MISMATCH`. The order comes back with `attendeeFormAnswers` (`{ label, type, value }` per answer, `null` without form). |
 | `sp.orders.get(id)` / `sp.orders.tickets(id)` | Reads an order and its issued tickets. |
 | `sp.orders.receipt(id)` | PDF receipt of a paid order, as a `Blob`. Needs the PRO or CUSTOM plan. A 404 also means "not paid yet": check `get` first. |
@@ -148,7 +153,7 @@ Network errors, 502/503/504 and 429 (when `Retry-After` is 10 s or less) are ret
 - A publishable key is public by design. The backend accepts it only from the sites listed on the key, and never sends or accepts cookies on this API. From any other site a call fails with `API_KEY_ORIGIN_NOT_ALLOWED` (403). For local development, the key may list `http://localhost:<port>` or `http://127.0.0.1:<port>` (HTTPS too); `returnUrl` stays HTTPS.
 - An order created from a page can only be read, paid and listed with the access token returned once at creation. The SDK keeps it in `localStorage` with an expiry (`orderTokenTtlMs`, 30 days by default), so the order stays readable from another tab, a link in an email or the payment return page. Without `localStorage` it falls back to `sessionStorage`, then memory. Losing the token makes the order unreadable (404).
 - Trade-off: a script injected into your page can read a token from `localStorage`. A token opens only the order it was issued for, never other orders or buyers.
-- A page can create guest orders for any email address; each order and payment attempt is rate-limited per visitor and per email.
+- A page can order for any email address it verifies; each order and payment attempt is rate-limited per visitor and per email.
 - Revoking a key in the dashboard stops it working within about a minute.
 
 ## Development

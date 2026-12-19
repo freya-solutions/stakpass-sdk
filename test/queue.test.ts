@@ -3,7 +3,7 @@ import { createCart, StakPass } from '../src';
 import { ADMITTED, fakeFetch, ORDER, PUBLISHABLE, SECRET } from './helpers';
 
 const quiet = { autoTrackView: false, maxRetries: 2 };
-const buyer = { email: 'a@b.co' };
+const buyer = { email: 'a@b.co', verificationToken: 'vt' };
 const state = (status: string, extra: Record<string, unknown> = {}) => ({
     body: {
         status,

@@ -49,6 +49,10 @@
                     return;
                 }
                 try {
+                    if (!sp.buyerVerification.isVerified(email)) {
+                        await sp.buyerVerification.start(email);
+                        await sp.buyerVerification.confirm(email, prompt('Code sent to your email'));
+                    }
                     const order = await sp.orders.create({ buyer: { email }, ...cart.toOrderItems() });
                     status('Waiting for payment…');
                     await StakPass.checkout(sp, order.id, { provider: 'KKIAPAY', buyer: { email } });

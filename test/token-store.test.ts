@@ -26,7 +26,7 @@ async function tokenSeenByNewClient(config: { orderTokenTtlMs?: number } = {}) {
         fetch: first.fetch,
         ...quiet,
         ...config,
-    }).orders.create({ buyer: { email: 'a@b.co', name: 'Ada' } });
+    }).orders.create({ buyer: { email: 'a@b.co', verificationToken: 'vt' } });
 
     return async () => {
         const second = fakeFetch({ body: ORDER });
@@ -103,7 +103,7 @@ describe('order token storage', () => {
             { body: ORDER },
         );
         const sp = StakPass.init({ publishableKey: PUBLISHABLE, fetch, ...quiet });
-        await sp.orders.create({ buyer: { email: 'a@b.co', name: 'Ada' } });
+        await sp.orders.create({ buyer: { email: 'a@b.co', verificationToken: 'vt' } });
         const read = await tokenSeenByNewClient();
         await sp.orders.get('order_1');
         expect(calls[2]?.init.headers['X-Order-Token']).toBe('tok_1');

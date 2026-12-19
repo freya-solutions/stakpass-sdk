@@ -2,9 +2,9 @@ import type { StakPass } from './client';
 import { isBrowser } from './env';
 import { SDK_ERROR, StakPassError } from './errors';
 import type {
-    Buyer,
     kkiapayMetadata,
     PartnerOrder,
+    PaymentBuyer,
     PaymentInitiation,
     PollOptions,
     StripeMetadata,
@@ -103,7 +103,7 @@ export interface kkiapayResult {
  */
 export async function payWithkkiapay(
     metadata: kkiapayMetadata,
-    options: { buyer?: Buyer; theme?: string } = {},
+    options: { buyer?: PaymentBuyer; theme?: string } = {},
 ): Promise<kkiapayResult> {
     const widget = await loadkkiapay();
     // The widget stringifies keys that are present but undefined.
@@ -165,7 +165,7 @@ export interface CheckoutOptions extends PollOptions {
     provider?: 'KKIAPAY' | 'STRIPE';
     /** Required for STRIPE: an HTTPS page of one of the key's sites. */
     returnUrl?: string;
-    buyer?: Buyer;
+    buyer?: PaymentBuyer;
     /** kkiapay only: the widget's accent color, a hex string such as `#7C3AED`. */
     theme?: string;
 }

@@ -143,7 +143,9 @@ describe('kkiapay widget', () => {
             { body: { ...ORDER, status: 'PAID' } },
         );
         const sp = StakPass.init({ publishableKey: PUBLISHABLE, fetch, autoTrackView: false });
-        const order = await sp.orders.create({ buyer: { email: 'a@b.co' } });
+        const order = await sp.orders.create({
+            buyer: { email: 'a@b.co', verificationToken: 'vt' },
+        });
         const paid = await checkout(sp, order.id, {
             provider: 'KKIAPAY',
             buyer: { email: 'a@b.co' },

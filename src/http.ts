@@ -19,6 +19,8 @@ interface HttpConfig {
 
 interface HttpRequest {
     method?: 'GET' | 'POST';
+    /** Backend service that serves the path. Defaults to `core`. */
+    service?: 'core' | 'account';
     path: string;
     query?: Record<string, string | number | undefined>;
     body?: unknown;
@@ -159,7 +161,9 @@ export class HttpClient {
     }
 
     private url(request: HttpRequest) {
-        const url = new URL(`${this.config.baseUrl}/core/partner/v1/${request.path}`);
+        const url = new URL(
+            `${this.config.baseUrl}/${request.service ?? 'core'}/partner/v1/${request.path}`,
+        );
         for (const [name, value] of Object.entries(request.query ?? {})) {
             if (value !== undefined) {
                 url.searchParams.set(name, String(value));

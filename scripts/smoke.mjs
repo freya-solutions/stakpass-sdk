@@ -15,7 +15,7 @@ assert.deepEqual(await sp.event.get(), { id: 'event_1' });
 assert.equal(calls[0].url, 'https://api.stakpass.com/core/partner/v1/event');
 assert.equal(calls[0].init.headers['X-Api-Key'], 'spk_live_smoke');
 
-await sp.orders.create({ buyer: { email: 'a@b.co' } });
+await sp.orders.create({ buyer: { email: 'a@b.co', verificationToken: 'vt' } });
 assert.match(calls[1].init.headers['Idempotency-Key'], /^sp_[0-9a-f]{32}$/);
 
 assert.throws(() => StakPass.init({}), StakPassError);

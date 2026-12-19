@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { freeTicketClaim, parsePaymentReturn, StakPass } from '../src';
 import { ADMITTED, fakeFetch, ORDER, PUBLISHABLE, SECRET } from './helpers';
 
-const buyer = { email: 'a@b.co', name: 'Ada' };
+const buyer = { email: 'a@b.co', verificationToken: 'vt' };
 const quiet = { autoTrackView: false, maxRetries: 2 };
 
 describe('orders with a secret key', () => {
@@ -62,7 +62,7 @@ describe('orders with a secret key', () => {
         const sp = StakPass.init({ secretKey: SECRET, fetch, ...quiet });
         const extra = { internalRef: 'x' };
         await sp.orders.create({
-            buyer: { ...buyer, phone: '+22990000000', verificationToken: 'vt', ...extra },
+            buyer: { ...buyer, ...extra },
             tickets: [{ ticketId: 't1', quantity: 1, ...extra }],
             packs: [{ ticketPackId: 'p1', quantity: 2, ...extra }],
             attendeeFormAnswers: {
@@ -75,8 +75,6 @@ describe('orders with a secret key', () => {
         expect(JSON.parse(String(calls[0]?.init.body))).toEqual({
             buyer: {
                 email: buyer.email,
-                name: buyer.name,
-                phone: '+22990000000',
                 verificationToken: 'vt',
                 language: 'EN',
             },

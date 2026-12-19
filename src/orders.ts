@@ -31,13 +31,11 @@ const ORDER_TOKEN_HEADER = 'X-Order-Token';
 const IDEMPOTENCY_HEADER = 'Idempotency-Key';
 
 /** The declared fields only: the backend refuses any other key. */
-function orderBody(input: CreateOrderInput, verificationToken: string | undefined) {
+function orderBody(input: CreateOrderInput, verificationToken: string) {
     const { buyer, attendeeFormAnswers } = input;
     return {
         buyer: {
             email: buyer.email,
-            name: buyer.name,
-            phone: buyer.phone,
             verificationToken,
             language: input.language,
         },
@@ -87,8 +85,9 @@ export class OrdersResource {
      * secret key, pass the token the page got (`waitingRoomToken`) from any publishable key of the
      * same event; the call is safe to retry: the
      * same idempotency key returns the same order for as long as the order exists.
-     * The buyer's verification token (`buyer.verificationToken`, else the one held for the address)
-     * is sent along. A 403 `BUYER_VERIFICATION_INVALID` drops the held token: verify the address
+     * Every order needs a verified buyer: the token (`buyer.verificationToken`, else the one held for
+     * the address) is sent along, and without one the call fails before any request with
+     * `BUYER_NOT_VERIFIED`. A 403 `BUYER_VERIFICATION_INVALID` drops the held token: verify the address
      * again. Answers to the attendee form go in `attendeeFormAnswers`; on 400 the code is one of
      * `ATTENDEE_FORM_ANSWER_REQUIRED`, `_INVALID`, `_UNKNOWN_FIELD` or `_TICKETS_MISMATCH`. `FREE_TICKET_ALREADY_CLAIMED` means the buyer already holds that free
      * ticket: `freeTicketClaim(error)` returns the existing order and ticket.
@@ -97,6 +96,13 @@ export class OrdersResource {
         const server = this.mode === 'server';
         const { email } = input.buyer;
         const verificationToken = input.buyer.verificationToken ?? this.verifications.get(email);
+        if (!verificationToken) {
+            throw new StakPassError(
+                SDK_ERROR.BUYER_NOT_VERIFIED,
+                0,
+                'Verify the buyer first: call buyerVerification.start, then buyerVerification.confirm',
+            );
+        }
         const idempotencyKey = options.idempotencyKey ?? `sp_${randomId()}`;
         const send = (waitingRoomToken: string | undefined) =>
             this.http.request<PartnerOrder>({

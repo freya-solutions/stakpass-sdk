@@ -60,7 +60,9 @@ describe('requests', () => {
             },
         });
         const sp = StakPass.init({ secretKey: SECRET, fetch, ...options });
-        const failure = await sp.orders.create({ buyer: { email: 'x' } }).catch((error) => error);
+        const failure = await sp.orders
+            .create({ buyer: { email: 'x', verificationToken: 'vt' } })
+            .catch((error) => error);
         expect(failure).toMatchObject({
             code: 'VALIDATION_ERROR',
             details: [{ field: 'buyer.email', rule: 'isEmail', message: 'email must be an email' }],
@@ -109,7 +111,9 @@ describe('retries', () => {
     it('does not resend an order a browser key may already have created', async () => {
         const { fetch, calls } = fakeFetch(new TypeError('offline'));
         const sp = StakPass.init({ publishableKey: PUBLISHABLE, fetch, ...options });
-        await expect(sp.orders.create({ buyer: { email: 'a@b.co' } })).rejects.toMatchObject({
+        await expect(
+            sp.orders.create({ buyer: { email: 'a@b.co', verificationToken: 'vt' } }),
+        ).rejects.toMatchObject({
             code: 'NETWORK_ERROR',
         });
         expect(calls).toHaveLength(1);

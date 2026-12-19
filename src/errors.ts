@@ -21,6 +21,7 @@ export const SDK_ERROR = {
     WIDGET_UNAVAILABLE: 'WIDGET_UNAVAILABLE',
     PAYMENT_CLOSED: 'PAYMENT_CLOSED',
     PAYMENT_FAILED: 'PAYMENT_FAILED',
+    BUYER_NOT_VERIFIED: 'BUYER_NOT_VERIFIED',
 } as const;
 
 /** Backend code of `orders.create` when the buyer already holds this free ticket. */
