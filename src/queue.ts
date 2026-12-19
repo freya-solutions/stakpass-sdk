@@ -13,12 +13,7 @@ const BUSY_CODES = ['WAITING_ROOM_BUSY', 'WAITING_ROOM_FULL', 'WAITING_ROOM_TOO_
 const BUSY_RETRY_SECONDS = 5;
 
 export type QueueStatus =
-    | 'ADMITTED'
-    | 'WAITING'
-    | 'PAUSED'
-    | 'SOLD_OUT'
-    | 'CLOSED'
-    | 'ENTRY_EXPIRED';
+    'ADMITTED' | 'WAITING' | 'PAUSED' | 'SOLD_OUT' | 'CLOSED' | 'ENTRY_EXPIRED';
 
 /** Tickets left per ticket type and pack (`null`: no limit), refreshed on every answer. */
 export interface QueueStock {

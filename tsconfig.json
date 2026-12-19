@@ -7,7 +7,6 @@
         "types": ["node"],
         "strict": true,
         "noUncheckedIndexedAccess": true,
-        "exactOptionalPropertyTypes": false,
         "noImplicitOverride": true,
         "noFallthroughCasesInSwitch": true,
         "isolatedModules": true,

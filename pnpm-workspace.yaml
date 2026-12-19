@@ -1,2 +1,7 @@
+minimumReleaseAge: 4320 # 3 days
 allowBuilds:
-  esbuild: true
+    esbuild: true
+permissions:
+    tsdown:
+        skills: false
+savePrefix: ""

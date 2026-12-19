@@ -5,12 +5,7 @@ export type EventType = 'LIVE' | 'ONLINE';
 export type TicketType = 'NORMAL' | 'GUEST';
 export type DiscountType = 'FIXED' | 'PERCENTAGE';
 export type PaymentProvider =
-    | 'CASH'
-    | 'STRIPE'
-    | 'KKIAPAY'
-    | 'KKIAPAY_DIRECT'
-    | 'FEDAPAY'
-    | 'PAYDUNYA';
+    'CASH' | 'STRIPE' | 'KKIAPAY' | 'KKIAPAY_DIRECT' | 'FEDAPAY' | 'PAYDUNYA';
 /** Providers a partner site can start a payment with. */
 export type OnlinePaymentProvider = Extract<PaymentProvider, 'KKIAPAY' | 'STRIPE'>;
 export type OrderStatus = 'INIT' | 'PENDING' | 'PAID' | 'REFUND' | 'CANCELLED' | 'EXPIRED';
@@ -302,8 +297,7 @@ export interface OkResponse {
 
 /** What `orders.confirm` did: confirmed a free order, or started the payment of a paid one. */
 export type ConfirmResult =
-    | { kind: 'FREE'; result: OkResponse }
-    | { kind: 'PAYMENT'; initiation: PaymentInitiation };
+    { kind: 'FREE'; result: OkResponse } | { kind: 'PAYMENT'; initiation: PaymentInitiation };
 
 /** Like `PayInput`, but `provider` can be left out when the order is free. */
 export type ConfirmInput = Partial<PayInput>;
