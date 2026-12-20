@@ -130,10 +130,11 @@ export async function payWithkkiapay(
                     SDK_ERROR.PAYMENT_FAILED,
                     0,
                     'The operator refused the payment',
-                    undefined,
-                    undefined,
-                    undefined,
-                    response?.transactionId ? { transactionId: response.transactionId } : undefined,
+                    {
+                        data: response?.transactionId
+                            ? { transactionId: response.transactionId }
+                            : undefined,
+                    },
                 );
             },
             close: () =>
@@ -259,6 +260,7 @@ export type {
     QueueStock,
     SharePlatform,
     StakPassConfig,
+    StakPassErrorOptions,
     StoredAttendeeAnswer,
     StripeMetadata,
     TicketAttendeeAnswers,

@@ -65,6 +65,7 @@ function fetchFailure(error: unknown, timedOut: boolean, aborted: boolean) {
         SDK_ERROR.NETWORK_ERROR,
         0,
         error instanceof Error ? error.message : 'Network error',
+        { cause: error },
     );
 }
 

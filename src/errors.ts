@@ -39,26 +39,37 @@ export interface ValidationDetail {
     message: string;
 }
 
+/** What a `StakPassError` carries besides its code, status and message. */
+export interface StakPassErrorOptions extends ErrorOptions {
+    /** The failed rules of a `VALIDATION_ERROR`. */
+    details?: Array<ValidationDetail>;
+    /** Seconds to wait, from the `Retry-After` header of a 429. */
+    retryAfter?: number;
+    requestId?: string;
+    /** Fields the backend sent next to the code, e.g. the claim of a `FREE_TICKET_ALREADY_CLAIMED`. */
+    data?: Record<string, unknown>;
+}
+
 export class StakPassError extends Error {
     override readonly name = 'StakPassError';
+    readonly details?: Array<ValidationDetail>;
+    readonly retryAfter?: number;
+    readonly requestId?: string;
+    readonly data?: Record<string, unknown>;
 
-    // biome-ignore lint/complexity/useMaxParams: public constructor of the published SDK, an options object would break callers
-    // biome-ignore lint/nursery/useCustomErrorDefinition: public constructor of the published SDK, an options object would break callers
     constructor(
         /** A backend code (`ORDER_NOT_FOUND`, `RATE_LIMIT_EXCEEDED`...) or one of `SDK_ERROR`. */
         readonly code: string,
         /** HTTP status, 0 when no answer came back. */
         readonly status: number,
         message?: string,
-        /** The failed rules of a `VALIDATION_ERROR`. */
-        readonly details?: Array<ValidationDetail>,
-        /** Seconds to wait, from the `Retry-After` header of a 429. */
-        readonly retryAfter?: number,
-        readonly requestId?: string,
-        /** Fields the backend sent next to the code, e.g. the claim of a `FREE_TICKET_ALREADY_CLAIMED`. */
-        readonly data?: Record<string, unknown>,
+        options?: StakPassErrorOptions,
     ) {
-        super(message ?? code);
+        super(message ?? code, options);
+        this.details = options?.details;
+        this.retryAfter = options?.retryAfter;
+        this.requestId = options?.requestId;
+        this.data = options?.data;
     }
 }
 
@@ -115,15 +126,13 @@ export function errorFromResponse(
     }
     const retryAfter = Number(headers.retryAfter);
 
-    return new StakPassError(
-        code,
-        status >= HTTP_BAD_REQUEST ? status : 0,
-        undefined,
+    return new StakPassError(code, status >= HTTP_BAD_REQUEST ? status : 0, undefined, {
         details,
-        Number.isFinite(retryAfter) && headers.retryAfter != null && headers.retryAfter !== ''
-            ? retryAfter
-            : undefined,
-        headers.requestId ?? undefined,
+        retryAfter:
+            Number.isFinite(retryAfter) && headers.retryAfter != null && headers.retryAfter !== ''
+                ? retryAfter
+                : undefined,
+        requestId: headers.requestId ?? undefined,
         data,
-    );
+    });
 }

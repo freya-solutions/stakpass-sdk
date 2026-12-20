@@ -16,6 +16,7 @@ export {
     isStakPassError,
     SDK_ERROR,
     StakPassError,
+    type StakPassErrorOptions,
     type ValidationDetail,
 } from './errors';
 export { type KeyMode, type PaymentReturn, parsePaymentReturn } from './orders';
