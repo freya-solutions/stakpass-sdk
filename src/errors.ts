@@ -1,8 +1,5 @@
 import type { API_ERROR_CODE } from './error-codes.generated';
 
-/** Codes the backend sends in `message`. */
-export { API_ERROR_CODE } from './error-codes.generated';
-
 export type ApiErrorCode = keyof typeof API_ERROR_CODE;
 
 /**
@@ -45,6 +42,8 @@ export interface ValidationDetail {
 export class StakPassError extends Error {
     override readonly name = 'StakPassError';
 
+    // biome-ignore lint/complexity/useMaxParams: public constructor of the published SDK, an options object would break callers
+    // biome-ignore lint/nursery/useCustomErrorDefinition: public constructor of the published SDK, an options object would break callers
     constructor(
         /** A backend code (`ORDER_NOT_FOUND`, `RATE_LIMIT_EXCEEDED`...) or one of `SDK_ERROR`. */
         readonly code: string,
@@ -96,7 +95,7 @@ export function errorFromResponse(
     let code = `HTTP_${status}`;
     let details: Array<ValidationDetail> | undefined;
     let data: Record<string, unknown> | undefined;
-    if (body && typeof body === 'object') {
+    if (typeof body === 'object' && body !== null) {
         const {
             message,
             error,
@@ -121,7 +120,9 @@ export function errorFromResponse(
         status >= HTTP_BAD_REQUEST ? status : 0,
         undefined,
         details,
-        Number.isFinite(retryAfter) && headers.retryAfter ? retryAfter : undefined,
+        Number.isFinite(retryAfter) && headers.retryAfter != null && headers.retryAfter !== ''
+            ? retryAfter
+            : undefined,
         headers.requestId ?? undefined,
         data,
     );

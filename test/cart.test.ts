@@ -36,7 +36,7 @@ const pack: PartnerPack = {
 describe('cart', () => {
     it('adds, sets and removes lines', () => {
         const cart = createCart().addTicket('t1').addTicket('t1', 2).addPack('p1');
-        expect(cart.toOrderItems()).toEqual({
+        expect(cart.toOrderItems()).toStrictEqual({
             tickets: [{ ticketId: 't1', quantity: 3 }],
             packs: [{ ticketPackId: 'p1', quantity: 1 }],
         });
@@ -54,8 +54,14 @@ describe('cart', () => {
             tickets: [{ ticketId: 't1', quantity: 2 }],
             packs: [{ ticketPackId: 'p1', quantity: 1 }],
         });
-        expect(cart.totals(catalog)).toEqual({ subtotal: 19_000, discount: 0, total: 19_000 });
-        expect(cart.totals(catalog, { discountType: 'PERCENTAGE', discountValue: 10 })).toEqual({
+        expect(cart.totals(catalog)).toStrictEqual({
+            subtotal: 19_000,
+            discount: 0,
+            total: 19_000,
+        });
+        expect(
+            cart.totals(catalog, { discountType: 'PERCENTAGE', discountValue: 10 }),
+        ).toStrictEqual({
             subtotal: 19_000,
             discount: 1900,
             total: 17_100,
@@ -73,7 +79,7 @@ describe('cart', () => {
             discountPercent: 40,
         });
         const cart = createCart({ tickets: [{ ticketId: 't1', quantity: 2 }] });
-        expect(cart.totals({ tickets: [discounted] })).toEqual({
+        expect(cart.totals({ tickets: [discounted] })).toStrictEqual({
             subtotal: 6000,
             discount: 0,
             total: 6000,
@@ -93,7 +99,7 @@ describe('cart', () => {
             tickets: [ticket({ id: 't1', capacity: 12 }), ticket({ id: 't2', salesOpen: false })],
             packs: [pack],
         };
-        expect(createCart().validate(catalog)).toEqual([{ code: 'EMPTY' }]);
+        expect(createCart().validate(catalog)).toStrictEqual([{ code: 'EMPTY' }]);
 
         const cart = createCart({
             tickets: [
@@ -103,7 +109,7 @@ describe('cart', () => {
             ],
             packs: [{ ticketPackId: 'nope', quantity: 1 }],
         });
-        expect(cart.validate(catalog)).toEqual([
+        expect(cart.validate(catalog)).toStrictEqual([
             { code: 'INSUFFICIENT_STOCK', id: 't1' },
             { code: 'SALES_CLOSED', id: 't2' },
             { code: 'TICKET_NOT_FOUND', id: 'gone' },
@@ -113,21 +119,21 @@ describe('cart', () => {
 
     it('checks stock on remaining when the API sends it', () => {
         const catalog = { tickets: [ticket({ remaining: 1 })], packs: [] };
-        expect(createCart().addTicket('t1', 2).validate(catalog)).toEqual([
+        expect(createCart().addTicket('t1', 2).validate(catalog)).toStrictEqual([
             { code: 'INSUFFICIENT_STOCK', id: 't1' },
         ]);
         const unlimited = { tickets: [ticket({ capacity: 1, remaining: null })], packs: [] };
-        expect(createCart().addTicket('t1', 5).validate(unlimited)).toEqual([]);
+        expect(createCart().addTicket('t1', 5).validate(unlimited)).toStrictEqual([]);
     });
 
     it('bounds a pack by the stock of its tickets', () => {
         const catalog = { tickets: [ticket({ capacity: 13 })], packs: [pack] };
-        expect(createCart().addPack('p1', 2).validate(catalog)).toEqual([
+        expect(createCart().addPack('p1', 2).validate(catalog)).toStrictEqual([
             { code: 'INSUFFICIENT_STOCK', id: 'p1' },
         ]);
-        expect(createCart().addPack('p1', 1).validate(catalog)).toEqual([]);
+        expect(createCart().addPack('p1', 1).validate(catalog)).toStrictEqual([]);
         const sent = { tickets: [ticket()], packs: [{ ...pack, remaining: 0 }] };
-        expect(createCart().addPack('p1', 1).validate(sent)).toEqual([
+        expect(createCart().addPack('p1', 1).validate(sent)).toStrictEqual([
             { code: 'INSUFFICIENT_STOCK', id: 'p1' },
         ]);
     });
@@ -137,18 +143,20 @@ describe('cart', () => {
             tickets: [ticket({ remaining: 5 })],
             packs: [pack, { ...pack, id: 'p2' }],
         };
-        expect(createCart().addPack('p1', 2).addTicket('t1', 1).validate(catalog)).toEqual([]);
-        expect(createCart().addPack('p1', 2).addTicket('t1', 2).validate(catalog)).toEqual([
+        expect(createCart().addPack('p1', 2).addTicket('t1', 1).validate(catalog)).toStrictEqual(
+            [],
+        );
+        expect(createCart().addPack('p1', 2).addTicket('t1', 2).validate(catalog)).toStrictEqual([
             { code: 'INSUFFICIENT_STOCK', id: 't1' },
         ]);
-        expect(createCart().addPack('p1', 2).addPack('p2', 1).validate(catalog)).toEqual([
+        expect(createCart().addPack('p1', 2).addPack('p2', 1).validate(catalog)).toStrictEqual([
             { code: 'INSUFFICIENT_STOCK', id: 'p2' },
         ]);
     });
 
     it('flags only the pack when a pack asks for more than is left', () => {
         const catalog = { tickets: [ticket({ remaining: 5 })], packs: [pack] };
-        expect(createCart().addPack('p1', 3).addTicket('t1', 1).validate(catalog)).toEqual([
+        expect(createCart().addPack('p1', 3).addTicket('t1', 1).validate(catalog)).toStrictEqual([
             { code: 'INSUFFICIENT_STOCK', id: 'p1' },
         ]);
     });

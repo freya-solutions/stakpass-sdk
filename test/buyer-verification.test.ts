@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { StakPass, StakPassError } from '../src';
-import { fakeFetch, ORDER, PUBLISHABLE, SECRET } from './helpers';
+import { fakeFetch, ORDER, PUBLISHABLE, rejectionOf, SECRET, sentBody } from './helpers';
 
 const buyer = { email: 'Awa@Example.com' };
 const quiet = { autoTrackView: false, maxRetries: 0 };
@@ -15,11 +15,11 @@ describe('buyer verification', () => {
         const sp = StakPass.init({ publishableKey: PUBLISHABLE, fetch, ...quiet });
         await expect(
             sp.buyerVerification.start('  Awa@Example.com ', { language: 'FR' }),
-        ).resolves.toEqual({ message: 'OK' });
+        ).resolves.toStrictEqual({ message: 'OK' });
         expect(calls[0]?.url).toBe(
             'https://api.stakpass.com/account/partner/v1/buyer-verification/start',
         );
-        expect(JSON.parse(String(calls[0]?.init.body))).toEqual({
+        expect(sentBody(calls[0])).toStrictEqual({
             email: 'awa@example.com',
             language: 'FR',
         });
@@ -36,7 +36,7 @@ describe('buyer verification', () => {
         expect(calls[0]?.url).toBe(
             'https://api.stakpass.com/account/partner/v1/buyer-verification/confirm',
         );
-        expect(JSON.parse(String(calls[0]?.init.body))).toEqual({
+        expect(sentBody(calls[0])).toStrictEqual({
             email: 'awa@example.com',
             otp: '123456',
             name: 'Awa',
@@ -51,7 +51,7 @@ describe('buyer verification', () => {
         await sp.buyerVerification.confirm(buyer.email, '123456');
         expect(sp.buyerVerification.isVerified('awa@example.com')).toBe(true);
         await sp.orders.create({ buyer });
-        expect(JSON.parse(String(calls[1]?.init.body)).buyer).toMatchObject({
+        expect(sentBody(calls[1]).buyer).toMatchObject({
             email: buyer.email,
             verificationToken: 'n3k_token',
         });
@@ -61,7 +61,7 @@ describe('buyer verification', () => {
     it('fails an order before any request when the buyer is not verified', async () => {
         const { fetch, calls } = fakeFetch({ status: 201, body: ORDER });
         const sp = StakPass.init({ secretKey: SECRET, fetch, ...quiet });
-        const error = await sp.orders.create({ buyer }).catch((e: unknown) => e);
+        const error = await rejectionOf(sp.orders.create({ buyer }));
         expect(error).toBeInstanceOf(StakPassError);
         expect(error).toMatchObject({
             code: 'BUYER_NOT_VERIFIED',

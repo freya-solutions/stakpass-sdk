@@ -24,7 +24,7 @@ function parse(raw: string): Entry {
 
             return {
                 value: entry.value,
-                expiresAt: typeof expiresAt === 'number' ? expiresAt : Infinity,
+                expiresAt: typeof expiresAt === 'number' ? expiresAt : Number.POSITIVE_INFINITY,
             };
         }
     } catch {
@@ -57,7 +57,7 @@ export class TokenStore {
         this.purge();
     }
 
-    get(id: string) {
+    get(id: string): string | undefined {
         const key = this.options.prefix + id;
         const now = Date.now();
         for (const storage of this.storages) {

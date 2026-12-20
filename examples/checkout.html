@@ -9,49 +9,69 @@
         <h1 id="title">Loading…</h1>
         <ul id="tickets"></ul>
         <input id="email" type="email" placeholder="you@example.com" />
+        <input id="code" inputmode="numeric" autocomplete="one-time-code" placeholder="Code from the email" hidden />
         <button id="buy" type="button" disabled>Buy</button>
         <p id="status"></p>
 
         <!-- Replace the key with yours. Serve this page from a site listed on the key. -->
         <script src="https://cdn.jsdelivr.net/npm/@stakpass/sdk"></script>
         <script>
+            'use strict';
             const sp = StakPass.init({ publishableKey: 'spk_pub_REPLACE_ME' });
             const cart = StakPass.createCart();
             let tickets = [];
 
-            const status = (text) => (document.getElementById('status').textContent = text);
+            function status(text) {
+                document.querySelector('#status').textContent = text;
+            }
 
             async function load() {
                 const event = await sp.event.get();
-                document.getElementById('title').textContent = event.title;
+                document.querySelector('#title').textContent = event.title;
                 tickets = await sp.tickets.list();
-                const list = document.getElementById('tickets');
-                for (const ticket of tickets.filter((item) => item.salesOpen)) {
+                const list = document.querySelector('#tickets');
+                for (const ticket of tickets) {
+                    if (!ticket.salesOpen) {
+                        continue;
+                    }
                     const item = document.createElement('li');
                     const add = document.createElement('button');
                     add.type = 'button';
+                    add.dataset.ticketId = ticket.id;
                     add.textContent = `${ticket.title} - ${ticket.effectivePrice} (add)`;
-                    add.onclick = () => {
-                        cart.addTicket(ticket.id);
-                        status(`Total: ${cart.totals({ tickets }).total}`);
-                        document.getElementById('buy').disabled = false;
-                    };
                     item.append(add);
                     list.append(item);
                 }
             }
 
-            document.getElementById('buy').onclick = async () => {
-                const email = document.getElementById('email').value;
+            document.querySelector('#tickets').addEventListener('click', (event) => {
+                const ticketId = event.target.closest('button')?.dataset.ticketId;
+                if (ticketId === undefined) {
+                    return;
+                }
+                cart.addTicket(ticketId);
+                status(`Total: ${cart.totals({ tickets }).total}`);
+                document.querySelector('#buy').disabled = false;
+            });
+
+            document.querySelector('#buy').onclick = async () => {
+                const email = document.querySelector('#email').value;
                 const issues = cart.validate({ tickets });
-                if (issues.length) {
+                if (issues.length > 0) {
                     status(`Fix your basket: ${issues.map((issue) => issue.code).join(', ')}`);
                     return;
                 }
                 try {
                     if (!sp.buyerVerification.isVerified(email)) {
-                        await sp.buyerVerification.start(email);
-                        await sp.buyerVerification.confirm(email, prompt('Code sent to your email'));
+                        const codeInput = document.querySelector('#code');
+                        const code = codeInput.value.trim();
+                        if (code === '') {
+                            await sp.buyerVerification.start(email);
+                            codeInput.hidden = false;
+                            status('Enter the code sent to your email, then press Buy again.');
+                            return;
+                        }
+                        await sp.buyerVerification.confirm(email, code);
                     }
                     const order = await sp.orders.create({ buyer: { email }, ...cart.toOrderItems() });
                     status('Waiting for payment…');

@@ -68,3 +68,12 @@ export function sleep(ms: number, signal?: AbortSignal) {
         signal?.addEventListener('abort', onAbort, { once: true });
     });
 }
+
+/** Like `sleep`, but resolves instead of rejecting once `signal` aborts. */
+export async function pause(ms: number, signal?: AbortSignal) {
+    try {
+        await sleep(ms, signal);
+    } catch {
+        // Aborted: the caller reads `signal`.
+    }
+}

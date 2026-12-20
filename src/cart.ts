@@ -56,6 +56,73 @@ function stockLeft(entry: {
 }
 
 /**
+ * What each pack line can still sell. A pack line also takes `quantity` of each of its tickets:
+ * packs, in cart order, draw on the tickets left before the ticket lines do.
+ */
+function drawPackStock(
+    packLines: Map<string, number>,
+    catalog: Catalog,
+    ticketsLeft: Map<string, number | null>,
+) {
+    const packsLeft = new Map<string, number | null>();
+    for (const [packId, quantity] of packLines) {
+        const pack = catalog.packs?.find((candidate) => candidate.id === packId);
+        if (pack === undefined) {
+            continue;
+        }
+        const packLeft = pack.items.reduce<number | null>((min, item) => {
+            const left = ticketsLeft.get(item.ticketId) ?? null;
+            if (left === null) {
+                return min;
+            }
+            const packs = Math.floor(left / item.quantity);
+            return min === null ? packs : Math.min(min, packs);
+        }, stockLeft(pack));
+        packsLeft.set(packId, packLeft);
+        // An over-quantity pack is reported on its own line; it takes only what is left.
+        const taken = packLeft === null ? quantity : Math.min(quantity, packLeft);
+        for (const item of pack.items) {
+            const left = ticketsLeft.get(item.ticketId) ?? null;
+            if (left !== null) {
+                ticketsLeft.set(item.ticketId, left - item.quantity * taken);
+            }
+        }
+    }
+
+    return packsLeft;
+}
+
+function lineIssues({
+    missing,
+    id,
+    quantity,
+    entry,
+    left,
+}: {
+    missing: 'TICKET_NOT_FOUND' | 'PACK_NOT_FOUND';
+    id: string;
+    quantity: number;
+    entry: { id: string; salesOpen?: boolean } | undefined;
+    left: number | null;
+}): Array<CartIssue> {
+    if (!entry) {
+        return [{ code: missing, id }];
+    }
+    const issues: Array<CartIssue> = [];
+    if (quantity > MAX_ORDER_LINE_QUANTITY) {
+        issues.push({ code: 'QUANTITY_TOO_HIGH', id });
+    }
+    if (entry.salesOpen === false) {
+        issues.push({ code: 'SALES_CLOSED', id });
+    }
+    if (left !== null && left < quantity) {
+        issues.push({ code: 'INSUFFICIENT_STOCK', id });
+    }
+
+    return issues;
+}
+
+/**
  * A basket kept in memory. It prepares what `orders.create` takes and shows an indicative total. The
  * backend stays the authority: it re-checks stock and prices, and adds the fees to the amount.
  */
@@ -190,57 +257,32 @@ export class Cart {
         if (this.isEmpty()) {
             return [{ code: 'EMPTY' }];
         }
-        // A pack line also takes `quantity` of each of its tickets: packs, in cart order, draw on
-        // the tickets left before the ticket lines do.
         const ticketsLeft = new Map(
             catalog.tickets.map((ticket) => [ticket.id, stockLeft(ticket)]),
         );
-        const packsLeft = new Map<string, number | null>();
-        for (const [packId, quantity] of this.packs) {
-            const pack = catalog.packs?.find((candidate) => candidate.id === packId);
-            if (!pack) {
-                continue;
-            }
-            const packLeft = pack.items.reduce<number | null>((min, item) => {
-                const left = ticketsLeft.get(item.ticketId) ?? null;
-                if (left === null) {
-                    return min;
-                }
-                const packs = Math.floor(left / item.quantity);
-                return min === null ? packs : Math.min(min, packs);
-            }, stockLeft(pack));
-            packsLeft.set(packId, packLeft);
-            // An over-quantity pack is reported on its own line; it takes only what is left.
-            const taken = packLeft === null ? quantity : Math.min(quantity, packLeft);
-            for (const item of pack.items) {
-                const left = ticketsLeft.get(item.ticketId) ?? null;
-                if (left !== null) {
-                    ticketsLeft.set(item.ticketId, left - item.quantity * taken);
-                }
-            }
-        }
+        const packsLeft = drawPackStock(this.packs, catalog, ticketsLeft);
         for (const [ticketId, quantity] of this.tickets) {
             const ticket = catalog.tickets.find((candidate) => candidate.id === ticketId);
             issues.push(
-                ...this.lineIssues(
-                    'TICKET_NOT_FOUND',
-                    ticketId,
+                ...lineIssues({
+                    missing: 'TICKET_NOT_FOUND',
+                    id: ticketId,
                     quantity,
-                    ticket,
-                    ticketsLeft.get(ticketId) ?? null,
-                ),
+                    entry: ticket,
+                    left: ticketsLeft.get(ticketId) ?? null,
+                }),
             );
         }
         for (const [packId, quantity] of this.packs) {
             const pack = catalog.packs?.find((candidate) => candidate.id === packId);
             issues.push(
-                ...this.lineIssues(
-                    'PACK_NOT_FOUND',
-                    packId,
+                ...lineIssues({
+                    missing: 'PACK_NOT_FOUND',
+                    id: packId,
                     quantity,
-                    pack,
-                    packsLeft.get(packId) ?? null,
-                ),
+                    entry: pack,
+                    left: packsLeft.get(packId) ?? null,
+                }),
             );
         }
         if (this.ticketCount(catalog) > MAX_ORDER_TICKETS) {
@@ -248,30 +290,6 @@ export class Cart {
         }
         if (this.reservedTicketCount(catalog) > MAX_RESERVED_TICKETS_PER_ORDER) {
             issues.push({ code: 'TOO_MANY_RESERVED_TICKETS' });
-        }
-
-        return issues;
-    }
-
-    private lineIssues(
-        missing: 'TICKET_NOT_FOUND' | 'PACK_NOT_FOUND',
-        id: string,
-        quantity: number,
-        entry: { id: string; salesOpen?: boolean } | undefined,
-        left: number | null,
-    ): Array<CartIssue> {
-        if (!entry) {
-            return [{ code: missing, id }];
-        }
-        const issues: Array<CartIssue> = [];
-        if (quantity > MAX_ORDER_LINE_QUANTITY) {
-            issues.push({ code: 'QUANTITY_TOO_HIGH', id });
-        }
-        if (entry.salesOpen === false) {
-            issues.push({ code: 'SALES_CLOSED', id });
-        }
-        if (left !== null && left < quantity) {
-            issues.push({ code: 'INSUFFICIENT_STOCK', id });
         }
 
         return issues;

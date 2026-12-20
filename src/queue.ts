@@ -7,10 +7,38 @@ export const WAITING_ROOM_TOKEN_HEADER = 'X-Waiting-Room-Token';
 export const QUEUE_TOKEN_PREFIX = 'stakpass:queue-token:';
 /** A token stops being accepted 2 hours after it was issued; every answer brings a fresh one. */
 export const QUEUE_TOKEN_TTL_MS = 2 * 60 * 60 * 1000;
+
 /** A busy waiting room is asked again for at most this long before its last refusal is thrown. */
 const MAX_BUSY_WAIT_MS = 2 * 60 * 1000;
-const BUSY_CODES = ['WAITING_ROOM_BUSY', 'WAITING_ROOM_FULL', 'WAITING_ROOM_TOO_MANY_ENTRIES'];
+const BUSY_CODES = new Set([
+    'WAITING_ROOM_BUSY',
+    'WAITING_ROOM_FULL',
+    'WAITING_ROOM_TOO_MANY_ENTRIES',
+]);
 const BUSY_RETRY_SECONDS = 5;
+
+/** Hidden tabs are throttled: a tab coming back checks in at once rather than at its next timer. */
+async function waitUntilDue(ms: number, signal?: AbortSignal) {
+    const doc = isBrowser() ? globalThis.document : undefined;
+    if (typeof doc?.addEventListener !== 'function') {
+        await sleep(ms, signal);
+        return;
+    }
+    let onVisible = (): void => undefined;
+    const visible = new Promise<void>((resolve) => {
+        onVisible = () => {
+            if (doc.visibilityState === 'visible') {
+                resolve();
+            }
+        };
+    });
+    doc.addEventListener('visibilitychange', onVisible);
+    try {
+        await Promise.race([sleep(ms, signal), visible]);
+    } finally {
+        doc.removeEventListener('visibilitychange', onVisible);
+    }
+}
 
 export type QueueStatus =
     'ADMITTED' | 'WAITING' | 'PAUSED' | 'SOLD_OUT' | 'CLOSED' | 'ENTRY_EXPIRED';
@@ -114,7 +142,7 @@ export class QueueResource {
             } else {
                 options.onWaiting?.(state);
             }
-            await this.waitUntilDue(state.pollAfterSeconds * 1000, options.signal);
+            await waitUntilDue(state.pollAfterSeconds * 1000, options.signal);
             state = await this.poll(options.signal);
         }
     }
@@ -169,7 +197,8 @@ export class QueueResource {
     }
 
     private async poll(signal?: AbortSignal): Promise<QueueState> {
-        if (!this.token()) {
+        const token = this.token();
+        if (token === undefined || token === '') {
             return await this.joinOnce(signal);
         }
         try {
@@ -203,69 +232,50 @@ export class QueueResource {
 
     private saveState(state: QueueState) {
         this.state = state;
-        if (state.token) {
+        if (state.token !== undefined && state.token !== '') {
             this.tokens.set(this.storeId, state.token, QUEUE_TOKEN_TTL_MS);
         } else if (state.status === 'ENTRY_EXPIRED') {
             this.tokens.forget(this.storeId);
         }
     }
 
-    /** Hidden tabs are throttled: a tab coming back checks in at once rather than at its next timer. */
-    private waitUntilDue(ms: number, signal?: AbortSignal) {
-        const doc = isBrowser() ? globalThis.document : undefined;
-        if (typeof doc?.addEventListener !== 'function') {
-            return sleep(ms, signal);
-        }
-        return new Promise<void>((resolve, reject) => {
-            const done = () => {
-                doc.removeEventListener('visibilitychange', onVisible);
-                resolve();
-            };
-            const onVisible = () => {
-                if (doc.visibilityState === 'visible') {
-                    done();
-                }
-            };
-            doc.addEventListener('visibilitychange', onVisible);
-            sleep(ms, signal).then(done, (error: unknown) => {
-                doc.removeEventListener('visibilitychange', onVisible);
-                reject(error);
-            });
-        });
-    }
-
     private startKeepAlive() {
-        if (this.keepAlive) {
+        if (this.keepAlive !== undefined) {
             return;
         }
         const controller = new AbortController();
         this.stopKeepAlive = controller;
-        this.keepAlive = (async () => {
-            let retryAfter: number | undefined;
-            while (!controller.signal.aborted) {
-                const state = this.state;
-                if (!state || state.status === 'ADMITTED' || state.status === 'ENTRY_EXPIRED') {
-                    return;
-                }
-                await this.waitUntilDue(
-                    (retryAfter ?? state.pollAfterSeconds) * 1000,
-                    controller.signal,
-                );
-                try {
-                    await this.poll(controller.signal);
-                    retryAfter = undefined;
-                } catch (error) {
-                    // The place outlives a failed check-in: try again.
-                    retryAfter = error instanceof StakPassError ? error.retryAfter : undefined;
-                }
+        this.keepAlive = this.keepPlace(controller);
+    }
+
+    private async keepPlace(controller: AbortController) {
+        try {
+            await this.checkInUntilDone(controller.signal);
+        } catch {
+            // Stopped while waiting.
+        } finally {
+            if (this.stopKeepAlive === controller) {
+                this.keepAlive = undefined;
             }
-        })()
-            .catch(() => undefined)
-            .finally(() => {
-                if (this.stopKeepAlive === controller) {
-                    this.keepAlive = undefined;
-                }
-            });
+        }
+    }
+
+    private async checkInUntilDone(signal: AbortSignal) {
+        let retryAfter: number | undefined;
+        while (!signal.aborted) {
+            const { state } = this;
+            if (!state || state.status === 'ADMITTED' || state.status === 'ENTRY_EXPIRED') {
+                return;
+            }
+            await waitUntilDue((retryAfter ?? state.pollAfterSeconds) * 1000, signal);
+            try {
+                await this.poll(signal);
+                retryAfter = undefined;
+            } catch (error) {
+                // The place outlives a failed check-in: try again.
+                retryAfter = error instanceof StakPassError ? error.retryAfter : undefined;
+            }
+        }
     }
 }
 
@@ -276,7 +286,7 @@ export async function retryWhileBusy<T>(request: () => Promise<T>, signal?: Abor
         try {
             return await request();
         } catch (error) {
-            if (!(error instanceof StakPassError && BUSY_CODES.includes(error.code))) {
+            if (!(error instanceof StakPassError && BUSY_CODES.has(error.code))) {
                 throw error;
             }
             const waitMs = (error.retryAfter ?? BUSY_RETRY_SECONDS) * 1000;

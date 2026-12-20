@@ -15,9 +15,10 @@ import { OrderTokenStore, TokenStore } from './token-store';
 import { TrackResource } from './track';
 
 export const DEFAULT_BASE_URL = 'https://api.stakpass.com';
+
 const DEFAULT_TIMEOUT_MS = 15_000;
 const DEFAULT_MAX_RETRIES = 2;
-const TRAILING_SLASHES = /\/+$/;
+const TRAILING_SLASHES = /\/+$/u;
 
 export interface StakPassConfig {
     /** Key of a web page (`spk_pub_…`). Safe to publish; works only from the sites it lists. */
@@ -43,10 +44,12 @@ function configError(message: string) {
 
 function resolveKey(config: StakPassConfig): { key: string; mode: KeyMode } {
     const { publishableKey, secretKey } = config;
-    if (publishableKey && secretKey) {
+    const hasPublishableKey = publishableKey !== undefined && publishableKey !== '';
+    const hasSecretKey = secretKey !== undefined && secretKey !== '';
+    if (hasPublishableKey && hasSecretKey) {
         throw configError('Pass either publishableKey or secretKey, not both');
     }
-    if (secretKey) {
+    if (hasSecretKey) {
         if (!secretKey.startsWith(SECRET_KEY_PREFIX)) {
             throw configError(`secretKey must start with ${SECRET_KEY_PREFIX}`);
         }
@@ -60,7 +63,7 @@ function resolveKey(config: StakPassConfig): { key: string; mode: KeyMode } {
 
         return { key: secretKey, mode: 'server' };
     }
-    if (publishableKey) {
+    if (hasPublishableKey) {
         if (!publishableKey.startsWith(PUBLISHABLE_KEY_PREFIX)) {
             throw configError(`publishableKey must start with ${PUBLISHABLE_KEY_PREFIX}`);
         }
@@ -68,6 +71,15 @@ function resolveKey(config: StakPassConfig): { key: string; mode: KeyMode } {
         return { key: publishableKey, mode: 'browser' };
     }
     throw configError('Pass publishableKey (web page) or secretKey (server)');
+}
+
+/** Statistics must never break the page. */
+async function countVisit(track: TrackResource) {
+    try {
+        await track.view();
+    } catch {
+        // Ignored on purpose.
+    }
 }
 
 /**
@@ -90,7 +102,8 @@ export class StakPass {
 
     private constructor(config: StakPassConfig) {
         const { key, mode } = resolveKey(config);
-        const fetchImpl = config.fetch ?? globalThis.fetch?.bind(globalThis);
+        const fetchImpl =
+            config.fetch ?? (globalThis as Partial<typeof globalThis>).fetch?.bind(globalThis);
         if (!fetchImpl) {
             throw configError('No fetch available: use Node 18+ or pass config.fetch');
         }
@@ -117,17 +130,16 @@ export class StakPass {
             key,
             mode === 'browser',
         );
-        this.orders = new OrdersResource(
+        this.orders = new OrdersResource({
             http,
             mode,
-            new OrderTokenStore(config.orderTokenTtlMs),
+            tokens: new OrderTokenStore(config.orderTokenTtlMs),
             verifications,
-            this.queue,
-        );
+            queue: this.queue,
+        });
 
         if (mode === 'browser' && config.autoTrackView !== false) {
-            // Statistics must never break the page.
-            this.track.view().catch(() => undefined);
+            void countVisit(this.track);
         }
     }
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { StakPass, StakPassError } from '../src';
-import { fakeFetch, PUBLISHABLE } from './helpers';
+import { fakeFetch, PUBLISHABLE, rejectionOf } from './helpers';
 
 const quiet = { autoTrackView: false, maxRetries: 0 };
 const FIELDS = [
@@ -21,7 +21,7 @@ describe('attendeeFormFields', () => {
     it('lists the questions', async () => {
         const { fetch, calls } = fakeFetch({ body: FIELDS });
         const sp = StakPass.init({ publishableKey: PUBLISHABLE, fetch, ...quiet });
-        await expect(sp.attendeeFormFields.list()).resolves.toEqual(FIELDS);
+        await expect(sp.attendeeFormFields.list()).resolves.toStrictEqual(FIELDS);
         expect(calls[0]?.url).toBe('https://api.stakpass.com/core/partner/v1/attendee-form-fields');
         expect(calls[0]?.init.method ?? 'GET').toBe('GET');
     });
@@ -37,10 +37,12 @@ describe('attendeeFormFields', () => {
             },
         });
         const sp = StakPass.init({ publishableKey: PUBLISHABLE, fetch, ...quiet });
-        const error = await sp.attendeeFormFields.list().catch((e) => e);
+        const error = await rejectionOf(sp.attendeeFormFields.list());
         expect(error).toBeInstanceOf(StakPassError);
-        expect(error.code).toBe('PLAN_FEATURE_UNAVAILABLE');
-        expect(error.status).toBe(403);
-        expect(error.data).toMatchObject({ upgradeUrl: 'https://x' });
+        expect(error).toMatchObject({
+            code: 'PLAN_FEATURE_UNAVAILABLE',
+            status: 403,
+            data: { upgradeUrl: 'https://x' },
+        });
     });
 });

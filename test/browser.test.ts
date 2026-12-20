@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { StakPass } from '../src';
-import { ADMITTED, fakeFetch, ORDER, PUBLISHABLE, pretendBrowser } from './helpers';
+import { ADMITTED, fakeFetch, ORDER, PUBLISHABLE, pretendBrowser, rejectionOf } from './helpers';
 
 const metadata = {
     amount: 5000,
@@ -30,10 +30,15 @@ function pageWithWidget(...events: Array<'success' | 'failed' | 'close'>) {
         head: {
             append: () => {
                 scope.openKkiapayWidget = open;
-                scope.addSuccessListener = (listener: () => void) => (listeners.success = listener);
-                scope.addFailedListener = (listener: () => void) => (listeners.failed = listener);
-                scope.addKkiapayCloseListener = (listener: () => void) =>
-                    (listeners.close = listener);
+                scope.addSuccessListener = (listener: () => void) => {
+                    listeners.success = listener;
+                };
+                scope.addFailedListener = (listener: () => void) => {
+                    listeners.failed = listener;
+                };
+                scope.addKkiapayCloseListener = (listener: () => void) => {
+                    listeners.close = listener;
+                };
                 script.onload?.();
             },
         },
@@ -43,7 +48,7 @@ function pageWithWidget(...events: Array<'success' | 'failed' | 'close'>) {
 }
 
 /** The widget loader caches the script per page: each test gets a fresh page. */
-async function freshBrowserModule() {
+function freshBrowserModule() {
     vi.resetModules();
 
     return import('../src/browser');
@@ -59,13 +64,13 @@ describe('kkiapay widget', () => {
             'addFailedListener',
             'addKkiapayCloseListener',
         ]) {
-            delete (globalThis as Record<string, unknown>)[name];
+            Reflect.deleteProperty(globalThis, name);
         }
     });
 
     it('passes the theme to the widget', async () => {
         const page = pageWithWidget('success');
-        restore = page.restore;
+        ({ restore } = page);
         const { payWithkkiapay } = await freshBrowserModule();
         await payWithkkiapay(metadata, { theme: '#7C3AED' });
         expect(page.open).toHaveBeenCalledWith(expect.objectContaining({ theme: '#7C3AED' }));
@@ -73,12 +78,12 @@ describe('kkiapay widget', () => {
 
     it('opens the widget with the payment parameters and the buyer', async () => {
         const page = pageWithWidget('success');
-        restore = page.restore;
+        ({ restore } = page);
         const { payWithkkiapay } = await freshBrowserModule();
         const result = await payWithkkiapay(metadata, {
             buyer: { email: 'a@b.co', name: 'Ada' },
         });
-        expect(result).toEqual({ transactionId: 'tx_1' });
+        expect(result).toStrictEqual({ transactionId: 'tx_1' });
         expect(page.script.src).toBe('https://cdn.kkiapay.me/k.js');
         expect(page.open).toHaveBeenCalledWith({
             amount: 5000,
@@ -93,30 +98,30 @@ describe('kkiapay widget', () => {
 
     it('rejects when the buyer closes the widget', async () => {
         const page = pageWithWidget('close');
-        restore = page.restore;
+        ({ restore } = page);
         const { payWithkkiapay } = await freshBrowserModule();
         await expect(payWithkkiapay(metadata)).rejects.toMatchObject({ code: 'PAYMENT_CLOSED' });
     });
 
     it('rejects with the refused transaction when the buyer closes the widget after a refusal', async () => {
         const page = pageWithWidget('failed', 'close');
-        restore = page.restore;
+        ({ restore } = page);
         const { payWithkkiapay } = await freshBrowserModule();
-        const error = await payWithkkiapay(metadata).catch((caught: unknown) => caught);
+        const error = await rejectionOf(payWithkkiapay(metadata));
         expect(error).toMatchObject({ code: 'PAYMENT_FAILED' });
-        expect((error as { data: object }).data).toEqual({ transactionId: 'tx_2' });
+        expect((error as { data: object }).data).toStrictEqual({ transactionId: 'tx_2' });
     });
 
     it('resolves as paid when a retry inside the widget succeeds after a refusal', async () => {
         const page = pageWithWidget('failed', 'success');
-        restore = page.restore;
+        ({ restore } = page);
         const { payWithkkiapay } = await freshBrowserModule();
-        await expect(payWithkkiapay(metadata)).resolves.toEqual({ transactionId: 'tx_1' });
+        await expect(payWithkkiapay(metadata)).resolves.toStrictEqual({ transactionId: 'tx_1' });
     });
 
     it('checkout passes a refused payment on as PAYMENT_FAILED', async () => {
         const page = pageWithWidget('failed', 'close');
-        restore = page.restore;
+        ({ restore } = page);
         const { checkout } = await freshBrowserModule();
         const { fetch } = fakeFetch({ body: ORDER }, { body: { provider: 'KKIAPAY', metadata } });
         const sp = StakPass.init({ publishableKey: PUBLISHABLE, fetch, autoTrackView: false });
@@ -132,7 +137,7 @@ describe('kkiapay widget', () => {
 
     it('checkout pays, then waits until the backend sees the order paid', async () => {
         const page = pageWithWidget('success');
-        restore = page.restore;
+        ({ restore } = page);
         const { checkout } = await freshBrowserModule();
         const { fetch, calls } = fakeFetch(
             ADMITTED,
@@ -177,6 +182,6 @@ describe('kkiapay widget', () => {
         (globalThis as Record<string, unknown>).location = { assign };
         redirectToStripe({ url: 'https://checkout.stripe.com/x', sessionId: 's' });
         expect(assign).toHaveBeenCalledWith('https://checkout.stripe.com/x');
-        delete (globalThis as Record<string, unknown>).location;
+        (globalThis as Record<string, unknown>).location = undefined;
     });
 });

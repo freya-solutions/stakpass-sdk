@@ -22,11 +22,9 @@ export class VerificationTokenStore {
         const entry = this.tokens.get(key);
         if (entry && Date.parse(entry.expiresAt) <= Date.now()) {
             this.tokens.delete(key);
-
-            return undefined;
         }
 
-        return entry?.verificationToken;
+        return this.tokens.get(key)?.verificationToken;
     }
 
     set(email: string, verification: BuyerVerification) {

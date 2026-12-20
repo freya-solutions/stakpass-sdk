@@ -23,11 +23,450 @@
         "rules": {
             "preset": "recommended",
             "style": {
+                "noCommonJs": "error",
+                "noDoneCallback": "error",
+                "noExportedImports": "error",
+                "noHexColors": "error",
+                "noIncrementDecrement": {
+                    "level": "error",
+                    "options": {
+                        "allowForLoopAfterthoughts": true
+                    }
+                },
+                "noInferrableTypes": "error",
+                "noInlineStyles": "error",
+                "noJsxLiterals": "error",
+                "noMultiAssign": "error",
+                "noMultilineString": "error",
+                "noNamespace": "error",
+                "noNegationElse": "error",
+                "noNestedTernary": "error",
                 "noNonNullAssertion": "error",
-                "useBlockStatements": "error"
+                "noParameterAssign": "error",
+                "noProcessEnv": "error",
+                "noRestrictedGlobals": "error",
+                "noRestrictedImports": "error",
+                "noRestrictedTypes": "error",
+                "noRootType": "error",
+                "noShoutyConstants": "error",
+                "noSubstr": "error",
+                "noTopLevelLiterals": "error",
+                "noUnusedTemplateLiteral": "error",
+                "noUselessElse": "error",
+                "noValueAtRule": "error",
+                "noYodaExpression": "error",
+                "useAsConstAssertion": "error",
+                "useAtIndex": "error",
+                "useBlockStatements": "error",
+                "useCollapsedElseIf": "error",
+                "useCollapsedIf": "error",
+                "useConsistentArrayType": {
+                    "level": "error",
+                    "fix": "safe",
+                    "options": {
+                        "syntax": "generic"
+                    }
+                },
+                "useConsistentArrowReturn": "error",
+                "useConsistentBuiltinInstantiation": "error",
+                "useConsistentCurlyBraces": "error",
+                "useConsistentEnumValueType": "error",
+                "useConsistentGraphqlDescriptions": "error",
+                "useConsistentMemberAccessibility": "error",
+                "useConsistentMethodSignatures": "error",
+                "useConsistentObjectDefinitions": "error",
+                "useConsistentTestIt": "error",
+                "useConsistentTypeDefinitions": "error",
+                "useDefaultParameterLast": "error",
+                "useDestructuring": "error",
+                "useDomQuerySelector": "error",
+                "useEnumInitializers": "error",
+                "useErrorCause": "error",
+                "useExplicitLengthCheck": "error",
+                "useExportsLast": "off",
+                "useFilenamingConvention": "error",
+                "useForOf": "error",
+                "useFragmentSyntax": "error",
+                "useGlobalThis": "error",
+                "useGraphqlNamingConvention": "error",
+                "useGroupedAccessorPairs": "error",
+                "useImportsFirst": "error",
+                "useInputName": "error",
+                "useLoneExecutableDefinition": "error",
+                "useNamedCaptureGroup": "error",
+                "useNamingConvention": {
+                    "level": "error",
+                    "options": {
+                        "strictCase": false,
+                        "conventions": [
+                            {
+                                "selector": {
+                                    "kind": "enumMember"
+                                },
+                                "formats": ["CONSTANT_CASE"]
+                            },
+                            {
+                                "selector": {
+                                    "kind": "const"
+                                },
+                                "formats": ["camelCase", "PascalCase", "CONSTANT_CASE"]
+                            },
+                            {
+                                "selector": {
+                                    "kind": "objectLiteralProperty"
+                                },
+                                "match": ".*"
+                            },
+                            {
+                                "selector": {
+                                    "kind": "typeProperty"
+                                },
+                                "match": ".*"
+                            },
+                            {
+                                "selector": {
+                                    "kind": "classProperty"
+                                },
+                                "match": ".*"
+                            }
+                        ]
+                    }
+                },
+                "useNodeAssertStrict": "error",
+                "useNumberNamespace": "error",
+                "useNumericSeparators": "error",
+                "useObjectSpread": "error",
+                "useReadonlyClassProperties": "error",
+                "useReduceTypeParameter": "error",
+                "useSelfClosingElements": "error",
+                "useShorthandAssign": "error",
+                "useSingleVarDeclarator": "error",
+                "useSpreadOverApply": "error",
+                "useSymbolDescription": "error",
+                "useTestHooksInOrder": "error",
+                "useTestHooksOnTop": "error",
+                "useThisInClassMethods": {
+                    "level": "error",
+                    "options": {
+                        "ignoreClassesWithImplements": "all",
+                        "ignoreOverrideMethods": true
+                    }
+                },
+                "useThrowNewError": "error",
+                "useThrowOnlyError": "error",
+                "useTrimStartEnd": "error",
+                "useUnicodeRegex": "error",
+                "useUnifiedTypeSignatures": "error",
+                "useVarsOnTop": "error"
             },
             "performance": {
+                "noBarrelFile": "error",
+                "noDelete": "error",
+                "noNamespaceImport": "error",
+                "noReExportAll": "error",
                 "useTopLevelRegex": "error"
+            },
+            "a11y": {
+                "noNoninteractiveElementInteractions": "error"
+            },
+            "complexity": {
+                "noDivRegex": "error",
+                "noExcessiveCognitiveComplexity": "error",
+                "noExcessiveNestedCallbacks": "error",
+                "noExcessiveNestedTestSuites": "error",
+                "noExcessiveSelectorClasses": "error",
+                "noForEach": "error",
+                "noImplicitCoercions": "error",
+                "noRedundantDefaultExport": "error",
+                "noUnnecessaryTemplateExpression": "error",
+                "noUselessCatchBinding": "error",
+                "noUselessReturn": "error",
+                "noUselessStringConcat": "error",
+                "noUselessUndefined": "error",
+                "useArrayFind": "error",
+                "useArraySome": "error",
+                "useMaxParams": "error",
+                "useRegexpTest": "error",
+                "useWhile": "error"
+            },
+            "correctness": {
+                "noGlobalDirnameFilename": "error",
+                "noNodejsModules": "error",
+                "noPrivateImports": "error",
+                "noProcessGlobal": "off",
+                "noRestrictedElements": "error",
+                "noUndeclaredVariables": "error",
+                "noUnusedInstantiation": "error",
+                "useJsonImportAttributes": "error",
+                "useSingleJsDocAsterisk": "error"
+            },
+            "nursery": {
+                "noAccidentalBitwiseOperators": "error",
+                "noAmd": "error",
+                "noArgumentsCallerOrCallee": "error",
+                "noArrayDelete": "error",
+                "noArrayForEach": "error",
+                "noArrayMethodsOnArguments": "error",
+                "noArraySortForMinMax": "error",
+                "noAsyncPromiseFinally": "error",
+                "noAwaitInPromiseMethods": "error",
+                "noBaseToString": "error",
+                "noBooleanSortComparator": "error",
+                "noBreakInNestedLoop": "error",
+                "noBufferConstructor": "error",
+                "noBunModules": "error",
+                "noCanvasToImage": "error",
+                "noChainedComparison": "error",
+                "noCollectionBracketAccess": "error",
+                "noConfusingArraySplice": "error",
+                "noConsoleSpaces": "error",
+                "noConstantComparisons": "error",
+                "noDoubleComparison": "error",
+                "noDuplicateExports": "error",
+                "noDuplicateIfBranches": "error",
+                "noDuplicateMapKeys": "error",
+                "noDuplicateTypeConstituents": "error",
+                "noDynamicDelete": "error",
+                "noDynamicRequire": "error",
+                "noEagerArrayMethodsInLoops": "error",
+                "noErasingOperation": "error",
+                "noExcessiveNestedBlocks": "error",
+                "noExcessiveSelectorComplexity": "error",
+                "noExpectToHaveBeenCalledOnce": "error",
+                "noExtendNative": "error",
+                "noFloatingPromises": "error",
+                "noImmediateMutation": "error",
+                "noImpliedEval": "error",
+                "noInvalidFetchOptions": "error",
+                "noInvalidFileInputAccept": "error",
+                "noInvalidPropertyInitValue": "error",
+                "noInvalidRemoveEventListener": "error",
+                "noInvalidThis": "error",
+                "noJasmineGlobals": "error",
+                "noJsRestrictedProperties": "error",
+                "noJsonUnsafeValues": "error",
+                "noLateCurrentTargetAccess": "error",
+                "noLateEventControl": "error",
+                "noMagicArrayFlatDepth": "error",
+                "noMeaninglessVoidOperator": "error",
+                "noMisleadingReturnType": "error",
+                "noMismatchedMapKey": "error",
+                "noMisplacedListElements": "error",
+                "noMissingScssInterpolation": "error",
+                "noMissingThrow": "error",
+                "noMisusedPromises": "error",
+                "noMisusedSpread": "error",
+                "noMixedReturns": "error",
+                "noMutableExports": "error",
+                "noNegatedArrayPredicate": "error",
+                "noNegatedComparison": "error",
+                "noNegationInEqualityCheck": "error",
+                "noNestedSwitch": "error",
+                "noNestedTemplateLiterals": "error",
+                "noNewArray": "error",
+                "noNewRequire": "error",
+                "noNonScalableViewport": "error",
+                "noNumberArgumentOutOfRange": "error",
+                "noObjectConstructor": "error",
+                "noObjectLiteralComparison": "error",
+                "noObsoleteAttributes": "error",
+                "noObsoleteTags": "error",
+                "noOctal": "error",
+                "noOuterScopeInIsolatedFunctions": "error",
+                "noPathConcat": "error",
+                "noProcessExit": "error",
+                "noPromiseExecutorReturn": "error",
+                "noPseudoElementInFunctionalPseudoClass": "error",
+                "noRedundantTypeConstituents": "error",
+                "noRestrictedDependencies": "error",
+                "noReturnArrayPush": "error",
+                "noReturnInFinally": "error",
+                "noReturnInTest": "error",
+                "noScssDeprecatedColorFunctions": "error",
+                "noScssNullComparison": "error",
+                "noSelfImport": "error",
+                "noSelfNestedLayer": "error",
+                "noSharedBranchCode": "error",
+                "noShortTimeValues": "error",
+                "noSinglePromiseInPromiseMethods": "error",
+                "noSubtractionComparison": "error",
+                "noSyncMethods": {
+                    "level": "error",
+                    "options": {
+                        "allowAtRootLevel": true
+                    }
+                },
+                "noTestGlobals": "error",
+                "noThisOutsideOfClass": "error",
+                "noTripleSlashReference": "error",
+                "noUndeclaredClasses": "error",
+                "noUndeclaredCustomProperties": "error",
+                "noUninvokedArrayCallback": "error",
+                "noUnknownAtRuleDescriptor": "error",
+                "noUnmodifiedLoopCondition": "error",
+                "noUnnecessaryStringTrim": "error",
+                "noUnreadableIife": "error",
+                "noUnresolvedDefaultImport": "error",
+                "noUnsafeIframeSandbox": "error",
+                "noUnsafeMemberAccess": "error",
+                "noUnsafePlusOperands": "error",
+                "noUnsafeReturn": "error",
+                "noUnsafeSqliteInterpolation": "error",
+                "noUnsafeUnaryMinus": "error",
+                "noUnusedClasses": "error",
+                "noUselessAssignment": "error",
+                "noUselessAwait": "error",
+                "noUselessBind": "error",
+                "noUselessCall": "error",
+                "noUselessDateGetTime": "error",
+                "noUselessDefaultAssignment": "error",
+                "noUselessFallbackInSpread": "error",
+                "noUselessLengthCheck": "error",
+                "noUselessNestedTernary": "error",
+                "noUselessParameterPropertyAssignment": "error",
+                "noUselessQualifier": "error",
+                "noUselessReExportAll": "error",
+                "noUselessRecursion": "error",
+                "noUselessSetConstruction": "error",
+                "noUselessSplice": "error",
+                "noUselessSpread": "error",
+                "noUselessTypeAssertion": "error",
+                "noUselessTypeConversion": "error",
+                "noXorAsExponentiation": "error",
+                "noYamlBooleanKeys": "error",
+                "noYamlEmptyMapKeys": "error",
+                "noYamlEmptyMapValues": "error",
+                "noYamlEmptySequenceEntries": "error",
+                "noZeroFractions": "error",
+                "noZeroLengthUnit": "error",
+                "useAccessorPairs": "error",
+                "useAwaitInsteadOfThen": "error",
+                "useAwaitThenable": "error",
+                "useBetterDomTraversing": "error",
+                "useBigintLiterals": "error",
+                "useBlockStatementOverIife": "error",
+                "useCalledWith": "error",
+                "useCapitalizedConstructors": "error",
+                "useCatchErrorName": "error",
+                "useConsistentBooleanProps": "error",
+                "useConsistentDefaultExportStyle": "error",
+                "useConsistentExistenceIndexCheck": "error",
+                "useConsistentFontWeightNotation": "error",
+                "useConsistentFunctionStyle": {
+                    "level": "error",
+                    "options": {
+                        "style": "declaration",
+                        "allowArrowFunctions": true
+                    }
+                },
+                "useConsistentGenericConstructors": "error",
+                "useConsistentHeadingLevel": "error",
+                "useConsistentIndexedObjectStyle": "error",
+                "useConsistentJsonFileRead": "error",
+                "useConsistentLightnessNotation": "error",
+                "useConsistentObjectKeys": "error",
+                "useConsistentTupleLabels": "error",
+                "useConsistentUnicodeBom": "error",
+                "useControlLabel": "error",
+                "useCustomErrorDefinition": "error",
+                "useDescribeFunctionTitle": "off",
+                "useDisposables": "error",
+                "useEarlyContinue": "error",
+                "useElseIf": "error",
+                "useExhaustiveSwitchCases": "error",
+                "useExpectEqualityMatcher": "error",
+                "useExpectToContain": "error",
+                "useExpectToHaveBeenCalled": "error",
+                "useExpectToHaveBeenCalledTimes": "error",
+                "useExpectToHaveLength": "error",
+                "useExpectToStrictEqual": "error",
+                "useFencedCodeLanguage": "error",
+                "useFlatMathMinMax": "error",
+                "useGlobalRegexInMatchAll": "error",
+                "useGlobalRegexInReplaceAll": "error",
+                "useIncludes": "error",
+                "useIteratorZip": "error",
+                "useLayeredStyles": "error",
+                "useLogicalProperties": "error",
+                "useMatchingFunctionName": "error",
+                "useMathAbs": "error",
+                "useMathTrunc": "error",
+                "useModernMathApis": "error",
+                "useNamedFunction": "error",
+                "useNamedLayer": "error",
+                "useNegativeIndex": "error",
+                "useNullishCoalescing": "error",
+                "useObjectFromEntries": "error",
+                "usePackageJsonValidCpu": "error",
+                "usePackageJsonValidEngines": "error",
+                "usePackageJsonValidLicense": "error",
+                "usePackageJsonValidOs": "error",
+                "usePromiseParamNames": "error",
+                "usePromiseRejectErrors": "error",
+                "useRegexIgnoreCase": "error",
+                "useRegexpExec": "error",
+                "useSetHas": "error",
+                "useSetMethods": "error",
+                "useSetSize": "error",
+                "useSimplifiedBooleanReturn": "error",
+                "useSingleTopLevelHeading": "error",
+                "useSpyOn": "error",
+                "useStrictBooleanExpressions": "error",
+                "useStringStartsEndsWith": "error",
+                "useTopLevelDescribe": "error",
+                "useTopLevelHeading": "error",
+                "useTopLevelRequire": "error",
+                "useUnaryMinus": "error",
+                "useValidCharacterComparison": "error",
+                "useValidNamespaceImports": "error",
+                "useValidTestTitle": "error",
+                "useWhileLoopCondition": "error"
+            },
+            "security": {
+                "useIframeSandbox": "error"
+            },
+            "suspicious": {
+                "noAlert": "error",
+                "noConditionalExpect": "error",
+                "noConsole": "error",
+                "noConstantBinaryExpressions": "error",
+                "noDeprecatedImports": "error",
+                "noDuplicateDependencies": "error",
+                "noDuplicateGraphqlOperationName": "error",
+                "noDuplicateSelectors": "error",
+                "noDuplicateTestHooks": "error",
+                "noEmptyBlockStatements": "error",
+                "noEmptyObjectKeys": "error",
+                "noEmptySource": "error",
+                "noEvolvingTypes": "error",
+                "noExportsInTest": "error",
+                "noFocusedTests": "error",
+                "noForIn": "error",
+                "noIdenticalTestTitle": "error",
+                "noImportCycles": "error",
+                "noLoopFunc": "error",
+                "noMisplacedAssertion": "error",
+                "noNestedPromises": "error",
+                "noParametersOnlyUsedInRecursion": "error",
+                "noReturnAssign": "error",
+                "noShadow": "error",
+                "noSkippedTests": "error",
+                "noUnassignedVariables": "error",
+                "noUnnecessaryConditions": "error",
+                "noUntrustedLicenses": "error",
+                "noUnusedExpressions": "error",
+                "noVar": "error",
+                "useArraySortCompare": "error",
+                "useAwait": "error",
+                "useBaseline": "error",
+                "useDeprecatedDate": "error",
+                "useErrorMessage": "error",
+                "useExpect": "error",
+                "useGuardForIn": "error",
+                "useNumberToFixedDigitsArgument": "error",
+                "useRequiredScripts": "error",
+                "useStaticResponseMethods": "error",
+                "useStrictMode": "error"
             }
         }
     },
@@ -38,6 +477,50 @@
                 "rules": {
                     "performance": {
                         "useTopLevelRegex": "off"
+                    }
+                }
+            }
+        },
+        {
+            "includes": ["src/index.ts", "src/browser.ts"],
+            "linter": {
+                "rules": {
+                    "performance": {
+                        "noBarrelFile": "off"
+                    }
+                }
+            }
+        },
+        {
+            "includes": ["scripts/**", "test/**", "*.config.ts"],
+            "linter": {
+                "rules": {
+                    "correctness": {
+                        "noNodejsModules": "off"
+                    },
+                    "nursery": {
+                        "noSyncMethods": "off"
+                    }
+                }
+            }
+        },
+        {
+            "includes": ["scripts/**"],
+            "linter": {
+                "rules": {
+                    "suspicious": {
+                        "noMisplacedAssertion": "off",
+                        "noConsole": "off"
+                    }
+                }
+            }
+        },
+        {
+            "includes": ["examples/**"],
+            "linter": {
+                "rules": {
+                    "correctness": {
+                        "noUndeclaredVariables": "off"
                     }
                 }
             }

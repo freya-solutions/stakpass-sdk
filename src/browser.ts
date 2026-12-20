@@ -2,7 +2,7 @@ import type { StakPass } from './client';
 import { isBrowser } from './env';
 import { SDK_ERROR, StakPassError } from './errors';
 import type {
-    kkiapayMetadata,
+    KkiapayMetadata,
     PartnerOrder,
     PaymentBuyer,
     PaymentInitiation,
@@ -10,37 +10,30 @@ import type {
     StripeMetadata,
 } from './types';
 
-export * from './index';
-
 const KKIAPAY_SCRIPT = 'https://cdn.kkiapay.me/k.js';
 
-interface kkiapayGlobals {
-    openKkiapayWidget(options: Record<string, unknown>): void;
-    addSuccessListener(listener: (response: { transactionId?: string }) => void): void;
-    addFailedListener(listener: (response?: { transactionId?: string }) => void): void;
-    addKkiapayCloseListener(listener: () => void): void;
+interface KkiapayGlobals {
+    openKkiapayWidget: (options: Record<string, unknown>) => void;
+    addSuccessListener: (listener: (response: { transactionId?: string }) => void) => void;
+    addFailedListener: (listener: (response?: { transactionId?: string }) => void) => void;
+    addKkiapayCloseListener: (listener: () => void) => void;
 }
 
-type kkiapayHandlers = {
+interface KkiapayHandlers {
     success: (response: { transactionId?: string }) => void;
     failed: (response?: { transactionId?: string }) => void;
     close: () => void;
-};
-
-let widgetLoading: Promise<kkiapayGlobals> | undefined;
-let handlers: kkiapayHandlers | undefined;
-
-function widgetGlobals() {
-    return globalThis as unknown as Partial<kkiapayGlobals>;
 }
 
-function loadkkiapay(): Promise<kkiapayGlobals> {
-    if (!isBrowser()) {
-        return Promise.reject(
-            new StakPassError(SDK_ERROR.BROWSER_ONLY, 0, 'The payment widget runs in a page only'),
-        );
-    }
-    widgetLoading ??= new Promise<kkiapayGlobals>((resolve, reject) => {
+let widgetLoading: Promise<KkiapayGlobals> | undefined;
+let handlers: KkiapayHandlers | undefined;
+
+function widgetGlobals() {
+    return globalThis as unknown as Partial<KkiapayGlobals>;
+}
+
+function injectWidgetScript() {
+    return new Promise<KkiapayGlobals>((resolve, reject) => {
         const ready = () => {
             const globals = widgetGlobals();
             if (
@@ -54,7 +47,7 @@ function loadkkiapay(): Promise<kkiapayGlobals> {
                 globals.addSuccessListener((response) => handlers?.success(response));
                 globals.addFailedListener((response) => handlers?.failed(response));
                 globals.addKkiapayCloseListener(() => handlers?.close());
-                resolve(globals as kkiapayGlobals);
+                resolve(globals as KkiapayGlobals);
                 return;
             }
             reject(
@@ -80,15 +73,27 @@ function loadkkiapay(): Promise<kkiapayGlobals> {
         };
         document.head.append(script);
     });
-    // A failed load can be retried by the next payment.
-    widgetLoading.catch(() => {
-        widgetLoading = undefined;
-    });
-
-    return widgetLoading;
 }
 
-export interface kkiapayResult {
+async function loadkkiapay(): Promise<KkiapayGlobals> {
+    if (!isBrowser()) {
+        throw new StakPassError(
+            SDK_ERROR.BROWSER_ONLY,
+            0,
+            'The payment widget runs in a page only',
+        );
+    }
+    widgetLoading ??= injectWidgetScript();
+    try {
+        return await widgetLoading;
+    } catch (error) {
+        // A failed load can be retried by the next payment.
+        widgetLoading = undefined;
+        throw error;
+    }
+}
+
+export interface KkiapayResult {
     transactionId?: string;
 }
 
@@ -102,9 +107,9 @@ export interface kkiapayResult {
  * The page's Content-Security-Policy must allow `https://cdn.kkiapay.me` and kkiapay's frames.
  */
 export async function payWithkkiapay(
-    metadata: kkiapayMetadata,
+    metadata: KkiapayMetadata,
     options: { buyer?: PaymentBuyer; theme?: string } = {},
-): Promise<kkiapayResult> {
+): Promise<KkiapayResult> {
     const widget = await loadkkiapay();
     // The widget stringifies keys that are present but undefined.
     const widgetOptions = Object.fromEntries(
@@ -116,7 +121,7 @@ export async function payWithkkiapay(
         }).filter(([, value]) => value),
     );
 
-    return new Promise<kkiapayResult>((resolve, reject) => {
+    return new Promise<KkiapayResult>((resolve, reject) => {
         let refusal: StakPassError | undefined;
         handlers = {
             success: (response) => resolve({ transactionId: response?.transactionId }),
@@ -190,9 +195,96 @@ export async function checkout(
     if (initiation.provider === 'STRIPE') {
         redirectToStripe(initiation.metadata);
 
-        return new Promise<PartnerOrder>(() => undefined);
+        return new Promise<PartnerOrder>(() => {
+            // Never settles: the page unloads.
+        });
     }
     await payWithkkiapay(initiation.metadata, { buyer: options.buyer, theme: options.theme });
 
     return sp.orders.waitForPayment(orderId, options);
 }
+
+export type {
+    ApiErrorCode,
+    AttendeeAnswerValue,
+    AttendeeFieldScope,
+    AttendeeFieldType,
+    AttendeeFormAnswers,
+    AttendeeFormAnswersInput,
+    AttendeeFormField,
+    Buyer,
+    BuyerVerification,
+    BuyerVerificationConfirmOptions,
+    BuyerVerificationStartOptions,
+    CallOptions,
+    CartIssue,
+    CartIssueCode,
+    CartTotals,
+    Catalog,
+    ConfirmInput,
+    ConfirmResult,
+    CreateOrderInput,
+    CreateOrderOptions,
+    DiscountType,
+    EventStatus,
+    EventType,
+    FreeTicketClaim,
+    KeyMode,
+    KkiapayMetadata,
+    Language,
+    ListOrdersParams,
+    ListOrdersResult,
+    OkResponse,
+    OnlinePaymentProvider,
+    OrderCallOptions,
+    OrderItem,
+    OrderStatus,
+    PackLine,
+    PartnerEvent,
+    PartnerOrder,
+    PartnerPack,
+    PartnerTicket,
+    PartnerUserTicket,
+    PayInput,
+    PaymentBuyer,
+    PaymentInitiation,
+    PaymentProvider,
+    PaymentReturn,
+    PollOptions,
+    PromoCode,
+    QueueCallbacks,
+    QueueResource,
+    QueueState,
+    QueueStatus,
+    QueueStock,
+    SharePlatform,
+    StakPassConfig,
+    StoredAttendeeAnswer,
+    StripeMetadata,
+    TicketAttendeeAnswers,
+    TicketLine,
+    TicketType,
+    TrackViewInput,
+    UserTicketStatus,
+    ValidationDetail,
+    WaitOptions,
+    Watch,
+} from './index';
+export {
+    API_ERROR_CODE,
+    Cart,
+    createCart,
+    DEFAULT_BASE_URL,
+    FINAL_ORDER_STATUSES,
+    FREE_TICKET_ALREADY_CLAIMED,
+    freeTicketClaim,
+    isStakPassError,
+    MAX_ORDER_LINE_QUANTITY,
+    MAX_ORDER_TICKETS,
+    MAX_RESERVED_TICKETS_PER_ORDER,
+    parsePaymentReturn,
+    SDK_ERROR,
+    SHARE_PLATFORMS,
+    StakPass,
+    StakPassError,
+} from './index';

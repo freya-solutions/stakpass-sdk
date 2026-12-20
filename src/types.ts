@@ -206,7 +206,7 @@ export interface PartnerUserTicket {
     orderId: string;
 }
 
-export interface kkiapayMetadata {
+export interface KkiapayMetadata {
     amount: number;
     publicKey: string;
     sandbox: boolean;
@@ -221,7 +221,7 @@ export interface StripeMetadata {
 }
 
 export type PaymentInitiation =
-    | { provider: 'KKIAPAY'; metadata: kkiapayMetadata }
+    | { provider: 'KKIAPAY'; metadata: KkiapayMetadata }
     | { provider: 'STRIPE'; metadata: StripeMetadata };
 
 /** Prefills the kkiapay widget. Not sent with the order. */

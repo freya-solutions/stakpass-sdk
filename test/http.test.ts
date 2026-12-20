@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { version } from '../package.json';
 import { StakPass } from '../src';
-import { fakeFetch, PUBLISHABLE, SECRET } from './helpers';
+import { fakeFetch, PUBLISHABLE, rejectionOf, SECRET } from './helpers';
 
 const options = { autoTrackView: false, maxRetries: 2 };
 
@@ -20,7 +20,7 @@ describe('requests', () => {
         const sp = StakPass.init({ secretKey: SECRET, fetch, ...options });
         await sp.event.get();
         await sp.tickets.list();
-        expect(version).toMatch(/^\d+\.\d+\.\d+(-[\w.]+)?$/);
+        expect(version).toMatch(/^\d+\.\d+\.\d+(?:-[\w.]+)?$/u);
         for (const call of calls) {
             expect(call.init.headers['X-StakPass-SDK-Version']).toBe(version);
         }
@@ -60,14 +60,14 @@ describe('requests', () => {
             },
         });
         const sp = StakPass.init({ secretKey: SECRET, fetch, ...options });
-        const failure = await sp.orders
-            .create({ buyer: { email: 'x', verificationToken: 'vt' } })
-            .catch((error) => error);
+        const failure = await rejectionOf(
+            sp.orders.create({ buyer: { email: 'x', verificationToken: 'vt' } }),
+        );
         expect(failure).toMatchObject({
             code: 'VALIDATION_ERROR',
             details: [{ field: 'buyer.email', rule: 'isEmail', message: 'email must be an email' }],
+            data: undefined,
         });
-        expect(failure.data).toBeUndefined();
     });
 
     it('reads the rate-limit code from `message`', async () => {
@@ -97,14 +97,14 @@ describe('retries', () => {
             { body: { recorded: true } },
         );
         const sp = StakPass.init({ publishableKey: PUBLISHABLE, fetch, ...options });
-        await expect(sp.track.share('LINK')).resolves.toEqual({ recorded: true });
+        await expect(sp.track.share('LINK')).resolves.toStrictEqual({ recorded: true });
         expect(calls).toHaveLength(2);
     });
 
     it('retries a GET after a network error', async () => {
         const { fetch, calls } = fakeFetch(new TypeError('offline'), { body: [] });
         const sp = StakPass.init({ publishableKey: PUBLISHABLE, fetch, ...options });
-        await expect(sp.tickets.list()).resolves.toEqual([]);
+        await expect(sp.tickets.list()).resolves.toStrictEqual([]);
         expect(calls).toHaveLength(2);
     });
 

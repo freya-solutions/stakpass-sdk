@@ -53,11 +53,11 @@ describe('order token storage', () => {
         restore = page(local, session);
         vi.useFakeTimers({ now: 1_000_000 });
         const read = await tokenSeenByNewClient();
-        expect(JSON.parse(local.getItem(KEY) ?? '')).toEqual({
+        expect(JSON.parse(local.getItem(KEY) ?? '')).toStrictEqual({
             value: 'tok_1',
             expiresAt: 1_000_000 + DEFAULT_ORDER_TOKEN_TTL_MS,
         });
-        expect(session.length).toBe(0);
+        expect(session).toHaveLength(0);
         expect(await read()).toBe('tok_1');
     });
 
@@ -91,7 +91,7 @@ describe('order token storage', () => {
         const session = new MemoryStorage();
         restore = page(new MemoryStorage(true), session);
         const read = await tokenSeenByNewClient();
-        expect(JSON.parse(session.getItem(KEY) ?? '').value).toBe('tok_1');
+        expect(JSON.parse(session.getItem(KEY) ?? '')).toMatchObject({ value: 'tok_1' });
         expect(await read()).toBe('tok_1');
     });
 
@@ -176,7 +176,7 @@ describe('TokenStore', () => {
     });
 
     it('keeps a value set with an infinite lifetime', () => {
-        const store = new TokenStore({ prefix: 'p:', ttlMs: Infinity });
+        const store = new TokenStore({ prefix: 'p:', ttlMs: Number.POSITIVE_INFINITY });
         store.set('a', 'v');
         expect(store.get('a')).toBe('v');
     });

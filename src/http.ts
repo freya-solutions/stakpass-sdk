@@ -1,12 +1,12 @@
 import { version as SDK_VERSION } from '../package.json';
-import { sleep } from './env';
+import { pause } from './env';
 import { errorFromResponse, SDK_ERROR, StakPassError } from './errors';
 
 const RETRY_BASE_DELAY_MS = 300;
 /** A 429 asking for a longer wait than this fails at once instead of freezing the caller. */
 const MAX_RETRY_AFTER_SECONDS = 10;
 const MS_PER_SECOND = 1000;
-const SERVICE_UNAVAILABLE_STATUSES = [502, 503, 504];
+const SERVICE_UNAVAILABLE_STATUSES = new Set([502, 503, 504]);
 const TOO_MANY_REQUESTS = 429;
 
 interface HttpConfig {
@@ -32,6 +32,52 @@ interface HttpRequest {
     responseType?: 'json' | 'binary';
 }
 
+function requestHeaders(request: HttpRequest, apiKey: string) {
+    const headers: Record<string, string> = {
+        Accept:
+            request.responseType === 'binary'
+                ? 'application/pdf, application/json'
+                : 'application/json',
+        'X-Api-Key': apiKey,
+        'X-StakPass-SDK-Version': SDK_VERSION,
+    };
+    if (request.body !== undefined) {
+        headers['Content-Type'] = 'application/json';
+    }
+    for (const [name, value] of Object.entries(request.headers ?? {})) {
+        if (value !== undefined) {
+            headers[name] = value;
+        }
+    }
+
+    return headers;
+}
+
+function fetchFailure(error: unknown, timedOut: boolean, aborted: boolean) {
+    if (timedOut) {
+        return new StakPassError(SDK_ERROR.TIMEOUT, 0, 'The request timed out');
+    }
+    if (aborted) {
+        return new StakPassError(SDK_ERROR.ABORTED, 0, 'The request was aborted');
+    }
+
+    return new StakPassError(
+        SDK_ERROR.NETWORK_ERROR,
+        0,
+        error instanceof Error ? error.message : 'Network error',
+    );
+}
+
+async function readBody(response: Response): Promise<unknown> {
+    try {
+        const text = await response.text();
+
+        return text === '' ? undefined : JSON.parse(text);
+    } catch {
+        return undefined;
+    }
+}
+
 export class HttpClient {
     constructor(private readonly config: HttpConfig) {}
 
@@ -48,15 +94,20 @@ export class HttpClient {
                 if (wait === undefined || request.signal?.aborted) {
                     throw error;
                 }
-                attempt++;
-                await sleep(wait, request.signal).catch(() => {
+                attempt += 1;
+                await pause(wait, request.signal);
+                if (request.signal?.aborted) {
                     throw error;
-                });
+                }
             }
         }
     }
 
-    private retryDelay(error: unknown, attempt: number, canRetryFailures: boolean) {
+    private retryDelay(
+        error: unknown,
+        attempt: number,
+        canRetryFailures: boolean,
+    ): number | undefined {
         if (attempt >= this.config.maxRetries || !(error instanceof StakPassError)) {
             return undefined;
         }
@@ -71,7 +122,7 @@ export class HttpClient {
         }
         const transient =
             error.code === SDK_ERROR.NETWORK_ERROR ||
-            SERVICE_UNAVAILABLE_STATUSES.includes(error.status);
+            SERVICE_UNAVAILABLE_STATUSES.has(error.status);
         if (!(transient && canRetryFailures)) {
             return undefined;
         }
@@ -93,42 +144,18 @@ export class HttpClient {
         }
 
         const binary = request.responseType === 'binary';
-        const headers: Record<string, string> = {
-            Accept: binary ? 'application/pdf, application/json' : 'application/json',
-            'X-Api-Key': this.config.apiKey,
-            'X-StakPass-SDK-Version': SDK_VERSION,
-        };
-        if (request.body !== undefined) {
-            headers['Content-Type'] = 'application/json';
-        }
-        for (const [name, value] of Object.entries(request.headers ?? {})) {
-            if (value !== undefined) {
-                headers[name] = value;
-            }
-        }
-
         let response: Response;
         try {
             response = await this.config.fetch(this.url(request), {
                 method,
-                headers,
+                headers: requestHeaders(request, this.config.apiKey),
                 body: request.body === undefined ? undefined : JSON.stringify(request.body),
                 signal: controller.signal,
                 // The key travels in a header; a visitor's cookies must never reach the API.
                 credentials: 'omit',
             });
-        } catch (cause) {
-            if (timedOut) {
-                throw new StakPassError(SDK_ERROR.TIMEOUT, 0, 'The request timed out');
-            }
-            if (request.signal?.aborted) {
-                throw new StakPassError(SDK_ERROR.ABORTED, 0, 'The request was aborted');
-            }
-            throw new StakPassError(
-                SDK_ERROR.NETWORK_ERROR,
-                0,
-                cause instanceof Error ? cause.message : 'Network error',
-            );
+        } catch (error) {
+            throw fetchFailure(error, timedOut, request.signal?.aborted === true);
         } finally {
             clearTimeout(timer);
             request.signal?.removeEventListener('abort', onCallerAbort);
@@ -137,7 +164,7 @@ export class HttpClient {
         if (binary && response.ok) {
             return (await response.blob()) as T;
         }
-        const body = await this.readBody(response);
+        const body = await readBody(response);
         if (!response.ok) {
             throw errorFromResponse(response.status, body, {
                 retryAfter: response.headers.get('retry-after'),
@@ -146,18 +173,6 @@ export class HttpClient {
         }
 
         return body as T;
-    }
-
-    private async readBody(response: Response): Promise<unknown> {
-        const text = await response.text().catch(() => '');
-        if (!text) {
-            return undefined;
-        }
-        try {
-            return JSON.parse(text);
-        } catch {
-            return undefined;
-        }
     }
 
     private url(request: HttpRequest) {

@@ -25,7 +25,13 @@ import {
 
 export type KeyMode = 'browser' | 'server';
 
-const BUYER_VERIFICATION_INVALID = 'BUYER_VERIFICATION_INVALID';
+export interface OrdersDependencies {
+    http: HttpClient;
+    mode: KeyMode;
+    tokens: OrderTokenStore;
+    verifications: VerificationTokenStore;
+    queue: QueueResource;
+}
 
 const ORDER_TOKEN_HEADER = 'X-Order-Token';
 const IDEMPOTENCY_HEADER = 'Idempotency-Key';
@@ -57,13 +63,19 @@ function orderBody(input: CreateOrderInput, verificationToken: string) {
 }
 
 export class OrdersResource {
-    constructor(
-        private readonly http: HttpClient,
-        private readonly mode: KeyMode,
-        private readonly tokens: OrderTokenStore,
-        private readonly verifications: VerificationTokenStore,
-        private readonly queue: QueueResource,
-    ) {}
+    private readonly http: HttpClient;
+    private readonly mode: KeyMode;
+    private readonly tokens: OrderTokenStore;
+    private readonly verifications: VerificationTokenStore;
+    private readonly queue: QueueResource;
+
+    constructor({ http, mode, tokens, verifications, queue }: OrdersDependencies) {
+        this.http = http;
+        this.mode = mode;
+        this.tokens = tokens;
+        this.verifications = verifications;
+        this.queue = queue;
+    }
 
     /** Browser keys prove access to an order with the token returned when it was created. */
     private orderHeaders(orderId: string, options: OrderCallOptions) {
@@ -96,7 +108,7 @@ export class OrdersResource {
         const server = this.mode === 'server';
         const { email } = input.buyer;
         const verificationToken = input.buyer.verificationToken ?? this.verifications.get(email);
-        if (!verificationToken) {
+        if (verificationToken === undefined || verificationToken === '') {
             throw new StakPassError(
                 SDK_ERROR.BUYER_NOT_VERIFIED,
                 0,
@@ -116,18 +128,20 @@ export class OrdersResource {
                 retryable: server,
                 signal: options.signal,
             });
-        const order = await (server
-            ? send(options.waitingRoomToken)
-            : this.createInTurn(send, options)
-        ).catch((error: unknown) => {
-            if (error instanceof StakPassError && error.code === BUYER_VERIFICATION_INVALID) {
+        let order: PartnerOrder;
+        try {
+            order = await (server
+                ? send(options.waitingRoomToken)
+                : this.createInTurn(send, options));
+        } catch (error) {
+            if (error instanceof StakPassError && error.code === 'BUYER_VERIFICATION_INVALID') {
                 this.verifications.forget(email);
             }
             throw error;
-        });
+        }
         // The token is single-use: the order consumed it.
         this.verifications.forget(email);
-        if (order.accessToken) {
+        if (order.accessToken !== undefined && order.accessToken !== '') {
             this.tokens.set(order.id, order.accessToken);
         }
 
@@ -147,20 +161,7 @@ export class OrdersResource {
                     this.queue.stopCheckIns();
                     return order;
                 } catch (error) {
-                    if (!(error instanceof StakPassError)) {
-                        throw error;
-                    }
-                    if (
-                        error.code === 'WAITING_ROOM_TURN_EXPIRED' ||
-                        error.code === 'WAITING_ROOM_TURN_USED'
-                    ) {
-                        await this.queue.rejoin(options.signal);
-                    } else if (error.code === 'WAITING_ROOM_NOT_ADMITTED') {
-                        this.queue.forgetState();
-                        await sleep((error.retryAfter ?? 5) * 1000, options.signal);
-                    } else {
-                        throw error;
-                    }
+                    await this.recoverRefusedTurn(error, options.signal);
                 }
             }
         } catch (error) {
@@ -168,6 +169,21 @@ export class OrdersResource {
             if (!options.signal?.aborted) {
                 this.queue.resumeCheckIns();
             }
+            throw error;
+        }
+    }
+
+    /** Rejoins the line or waits after a refused turn; rethrows any other error. */
+    private async recoverRefusedTurn(error: unknown, signal?: AbortSignal) {
+        if (!(error instanceof StakPassError)) {
+            throw error;
+        }
+        if (error.code === 'WAITING_ROOM_TURN_EXPIRED' || error.code === 'WAITING_ROOM_TURN_USED') {
+            await this.queue.rejoin(signal);
+        } else if (error.code === 'WAITING_ROOM_NOT_ADMITTED') {
+            this.queue.forgetState();
+            await sleep((error.retryAfter ?? 5) * 1000, signal);
+        } else {
             throw error;
         }
     }
@@ -333,7 +349,10 @@ export class OrdersResource {
     }
 }
 
-export type PaymentReturn = { orderId: string; payment: 'success' | 'cancelled' };
+export interface PaymentReturn {
+    orderId: string;
+    payment: 'success' | 'cancelled';
+}
 
 /**
  * Reads the query the buyer comes back with after Stripe (`?orderId=…&payment=success|cancelled`).

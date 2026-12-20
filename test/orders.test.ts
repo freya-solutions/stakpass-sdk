@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { freeTicketClaim, parsePaymentReturn, StakPass } from '../src';
-import { ADMITTED, fakeFetch, ORDER, PUBLISHABLE, SECRET } from './helpers';
+import { ADMITTED, fakeFetch, ORDER, PUBLISHABLE, rejectionOf, SECRET, sentBody } from './helpers';
 
 const buyer = { email: 'a@b.co', verificationToken: 'vt' };
 const quiet = { autoTrackView: false, maxRetries: 2 };
@@ -12,9 +12,9 @@ describe('orders with a secret key', () => {
         await sp.orders.create({ buyer, tickets: [{ ticketId: 't1', quantity: 2 }] });
         expect(calls).toHaveLength(2);
         const first = calls[0]?.init.headers['Idempotency-Key'];
-        expect(first).toMatch(/^sp_[0-9a-f]{32}$/);
+        expect(first).toMatch(/^sp_[0-9a-f]{32}$/u);
         expect(calls[1]?.init.headers['Idempotency-Key']).toBe(first);
-        expect(JSON.parse(String(calls[0]?.init.body))).toMatchObject({
+        expect(sentBody(calls[0])).toMatchObject({
             buyer,
             tickets: [{ ticketId: 't1', quantity: 2 }],
             packs: [],
@@ -33,9 +33,9 @@ describe('orders with a secret key', () => {
             body: { message: 'FREE_TICKET_ALREADY_CLAIMED', ...claim },
         });
         const sp = StakPass.init({ secretKey: SECRET, fetch, ...quiet });
-        const error = await sp.orders.create({ buyer }).catch((e: unknown) => e);
+        const error = await rejectionOf(sp.orders.create({ buyer }));
         expect(error).toMatchObject({ code: 'FREE_TICKET_ALREADY_CLAIMED', data: claim });
-        expect(freeTicketClaim(error)).toEqual(claim);
+        expect(freeTicketClaim(error)).toStrictEqual(claim);
         expect(freeTicketClaim(new Error('x'))).toBeUndefined();
     });
 
@@ -43,8 +43,8 @@ describe('orders with a secret key', () => {
         const { fetch, calls } = fakeFetch({ status: 201, body: ORDER });
         const sp = StakPass.init({ secretKey: SECRET, fetch, ...quiet });
         await sp.orders.create({ buyer, language: 'FR' });
-        const body = JSON.parse(String(calls[0]?.init.body));
-        expect(body.buyer.language).toBe('FR');
+        const body = sentBody(calls[0]);
+        expect(body).toMatchObject({ buyer: { language: 'FR' } });
         expect(body).not.toHaveProperty('language');
     });
 
@@ -52,8 +52,8 @@ describe('orders with a secret key', () => {
         const { fetch, calls } = fakeFetch({ status: 201, body: ORDER });
         const sp = StakPass.init({ secretKey: SECRET, fetch, ...quiet });
         await sp.orders.create({ buyer });
-        const body = JSON.parse(String(calls[0]?.init.body));
-        expect(body.buyer).not.toHaveProperty('language');
+        const body = sentBody(calls[0]);
+        expect(body).not.toHaveProperty('buyer.language');
         expect(body).not.toHaveProperty('language');
     });
 
@@ -72,7 +72,7 @@ describe('orders with a secret key', () => {
             },
             language: 'EN',
         } as Parameters<typeof sp.orders.create>[0]);
-        expect(JSON.parse(String(calls[0]?.init.body))).toEqual({
+        expect(sentBody(calls[0])).toStrictEqual({
             buyer: {
                 email: buyer.email,
                 verificationToken: 'vt',
@@ -102,9 +102,7 @@ describe('orders with a secret key', () => {
             tickets: [{ ticketId: 't1', quantity: 2 }],
             attendeeFormAnswers,
         });
-        expect(JSON.parse(String(calls[0]?.init.body)).attendeeFormAnswers).toEqual(
-            attendeeFormAnswers,
-        );
+        expect(sentBody(calls[0]).attendeeFormAnswers).toStrictEqual(attendeeFormAnswers);
     });
 
     it('lets the caller pick the idempotency key', async () => {
@@ -158,7 +156,7 @@ describe('orders with a publishable key', () => {
         for (const call of calls.slice(2)) {
             expect(call.init.headers['X-Order-Token']).toBe('tok_secret');
         }
-        expect(JSON.parse(String(calls[3]?.init.body))).toEqual({
+        expect(sentBody(calls[3])).toStrictEqual({
             provider: 'STRIPE',
             returnUrl: 'https://shop.example/done',
         });
@@ -230,9 +228,15 @@ describe('waiting for an order', () => {
         );
         const sp = StakPass.init({ secretKey: SECRET, fetch, ...quiet });
         const seen: Array<string> = [];
-        const order = await sp.orders.watch('order_1', (next) => seen.push(next.status), fast).done;
+        const order = await sp.orders.watch(
+            'order_1',
+            (next) => {
+                seen.push(next.status);
+            },
+            fast,
+        ).done;
         expect(order.status).toBe('PAID');
-        expect(seen).toEqual(['INIT', 'PENDING', 'PAID']);
+        expect(seen).toStrictEqual(['INIT', 'PENDING', 'PAID']);
     });
 
     it('keeps going through a network error but stops on a 404', async () => {
@@ -277,19 +281,19 @@ describe('waiting for an order', () => {
         };
         const { fetch } = fakeFetch({ body: [] }, { body: [ticket] });
         const sp = StakPass.init({ secretKey: SECRET, fetch, ...quiet });
-        await expect(sp.orders.waitForTickets('order_1', fast)).resolves.toEqual([ticket]);
+        await expect(sp.orders.waitForTickets('order_1', fast)).resolves.toStrictEqual([ticket]);
     });
 });
 
 describe('parsePaymentReturn', () => {
     it('reads the query Stripe sends the buyer back with', () => {
-        expect(parsePaymentReturn('?orderId=o1&payment=success')).toEqual({
+        expect(parsePaymentReturn('?orderId=o1&payment=success')).toStrictEqual({
             orderId: 'o1',
             payment: 'success',
         });
         expect(
             parsePaymentReturn('https://shop.example/done?x=1&orderId=o2&payment=cancelled'),
-        ).toEqual({
+        ).toStrictEqual({
             orderId: 'o2',
             payment: 'cancelled',
         });
@@ -310,12 +314,14 @@ describe('parsePaymentReturn', () => {
 describe('orders.receipt', () => {
     it('returns the PDF as a blob and sends the order token with a publishable key', async () => {
         const calls: Array<{ url: string; headers: Record<string, string> }> = [];
-        const fetch = (async (url: string, init: { headers: Record<string, string> }) => {
+        const fetch = ((url: string, init: { headers: Record<string, string> }) => {
             calls.push({ url, headers: init.headers });
 
-            return new Response('%PDF-1.4', {
-                headers: { 'Content-Type': 'application/pdf' },
-            });
+            return Promise.resolve(
+                new Response('%PDF-1.4', {
+                    headers: { 'Content-Type': 'application/pdf' },
+                }),
+            );
         }) as unknown as typeof globalThis.fetch;
         const sp = StakPass.init({ publishableKey: PUBLISHABLE, fetch, ...quiet });
         const pdf = await sp.orders.receipt('order_1', { orderToken: 'tok' });

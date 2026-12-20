@@ -1,6 +1,9 @@
 import { vi } from 'vitest';
 
-export type Call = { url: string; init: RequestInit & { headers: Record<string, string> } };
+export interface Call {
+    url: string;
+    init: RequestInit & { headers: Record<string, string> };
+}
 
 export type Reply = { status?: number; body?: unknown; headers?: Record<string, string> } | Error;
 
@@ -8,18 +11,20 @@ export type Reply = { status?: number; body?: unknown; headers?: Record<string, 
 export function fakeFetch(...replies: Array<Reply>) {
     const calls: Array<Call> = [];
     const queue = [...replies];
-    const impl = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+    const impl = vi.fn((url: string | URL | Request, init?: RequestInit) => {
         calls.push({ url: String(url), init: init as Call['init'] });
         const reply = queue.length > 1 ? queue.shift() : queue[0];
         if (reply instanceof Error) {
-            throw reply;
+            return Promise.reject(reply);
         }
         const status = reply?.status ?? 200;
 
-        return new Response(reply?.body === undefined ? '' : JSON.stringify(reply.body), {
-            status,
-            headers: reply?.headers,
-        });
+        return Promise.resolve(
+            new Response(reply?.body === undefined ? '' : JSON.stringify(reply.body), {
+                status,
+                headers: reply?.headers,
+            }),
+        );
     });
 
     return { fetch: impl as unknown as typeof fetch, calls };
@@ -53,6 +58,21 @@ export const ADMITTED = {
         packs: [],
     },
 };
+
+/** The JSON body a recorded call sent. */
+export function sentBody(call: Call | undefined): Record<string, unknown> {
+    return JSON.parse(String(call?.init.body)) as Record<string, unknown>;
+}
+
+/** What `promise` rejects with; fails the test when it resolves. */
+export async function rejectionOf(promise: Promise<unknown>): Promise<unknown> {
+    try {
+        await promise;
+    } catch (error) {
+        return error;
+    }
+    throw new Error('Expected the promise to reject');
+}
 
 /** Pretends the code runs in a page, as `isBrowser` sees it. */
 export function pretendBrowser(extra: Record<string, unknown> = {}) {

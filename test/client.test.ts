@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { StakPass, StakPassError } from '../src';
-import { fakeFetch, PUBLISHABLE, pretendBrowser, SECRET } from './helpers';
+import { fakeFetch, PUBLISHABLE, pretendBrowser, SECRET, sentBody } from './helpers';
 
 describe('StakPass.init', () => {
     let restore: (() => void) | undefined;
@@ -19,9 +19,9 @@ describe('StakPass.init', () => {
         expect(() => StakPass.init({ fetch })).toThrow(StakPassError);
         expect(() =>
             StakPass.init({ fetch, secretKey: SECRET, publishableKey: PUBLISHABLE }),
-        ).toThrow(/not both/);
-        expect(() => StakPass.init({ fetch, secretKey: PUBLISHABLE })).toThrow(/spk_live_/);
-        expect(() => StakPass.init({ fetch, publishableKey: SECRET })).toThrow(/spk_pub_/);
+        ).toThrow(/not both/u);
+        expect(() => StakPass.init({ fetch, secretKey: PUBLISHABLE })).toThrow(/spk_live_/u);
+        expect(() => StakPass.init({ fetch, publishableKey: SECRET })).toThrow(/spk_pub_/u);
     });
 
     it('refuses a secret key in a page', () => {
@@ -37,11 +37,13 @@ describe('StakPass.init', () => {
         restore = pretendBrowser({ referrer: 'https://news.example/' });
         const { fetch, calls } = fakeFetch({ body: { deduplicated: false } });
         StakPass.init({ publishableKey: PUBLISHABLE, fetch });
-        await new Promise((resolve) => setTimeout(resolve, 5));
+        await new Promise((resolve) => {
+            setTimeout(resolve, 5);
+        });
         expect(calls).toHaveLength(1);
         expect(calls[0]?.url).toBe('https://api.stakpass.com/core/partner/v1/view');
-        const body = JSON.parse(String(calls[0]?.init.body));
-        expect(body.visitorId).toMatch(/^[0-9a-f]{32}$/);
+        const body = sentBody(calls[0]);
+        expect(body.visitorId).toMatch(/^[0-9a-f]{32}$/u);
         expect(body.referrer).toBe('https://news.example/');
 
         const quiet = fakeFetch({});

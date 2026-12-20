@@ -4,10 +4,10 @@ import { createRequire } from 'node:module';
 import { StakPass, StakPassError } from '../dist/index.mjs';
 
 const calls = [];
-const fakeFetch = async (url, init) => {
+const fakeFetch = (url, init) => {
     calls.push({ url, init });
 
-    return new Response(JSON.stringify({ id: 'event_1' }), { status: 200 });
+    return Promise.resolve(new Response(JSON.stringify({ id: 'event_1' }), { status: 200 }));
 };
 
 const sp = StakPass.init({ secretKey: 'spk_live_smoke', fetch: fakeFetch });
@@ -16,7 +16,7 @@ assert.equal(calls[0].url, 'https://api.stakpass.com/core/partner/v1/event');
 assert.equal(calls[0].init.headers['X-Api-Key'], 'spk_live_smoke');
 
 await sp.orders.create({ buyer: { email: 'a@b.co', verificationToken: 'vt' } });
-assert.match(calls[1].init.headers['Idempotency-Key'], /^sp_[0-9a-f]{32}$/);
+assert.match(calls[1].init.headers['Idempotency-Key'], /^sp_[0-9a-f]{32}$/u);
 
 assert.throws(() => StakPass.init({}), StakPassError);
 
