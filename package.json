@@ -1,6 +1,6 @@
 {
     "name": "@stakpass/sdk",
-    "version": "0.5.2",
+    "version": "0.6.0",
     "description": "Sell StakPass event tickets from your own website or server.",
     "license": "MIT",
     "repository": {
