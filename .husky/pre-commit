@@ -3,3 +3,4 @@ command -v gitleaks >/dev/null 2>&1 || {
     exit 1
 }
 gitleaks git --pre-commit --staged --redact --no-banner -v
+pnpm exec lint-staged
