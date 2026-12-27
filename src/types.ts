@@ -197,13 +197,17 @@ export interface PartnerOrder {
 
 export interface PartnerUserTicket {
     id: string;
-    /** What the entrance scan reads. */
-    code: string;
+    /** What the entrance scan reads; null once the buyer gave the ticket to someone else. */
+    code: string | null;
     /** Readable code to show the buyer, read aloud at the entrance. Cannot be scanned. */
     shortCode: string | null;
     status: UserTicketStatus;
     ticketId: string;
     orderId: string;
+    /** The ticket's personal join link for an online event; null for an event in person or a ticket the buyer gave to someone else. */
+    joinUrl: string | null;
+    /** ISO date when the join link opens; null while the organizer has not released it. */
+    joinUrlAvailableAt: string | null;
 }
 
 export interface KkiapayMetadata {
