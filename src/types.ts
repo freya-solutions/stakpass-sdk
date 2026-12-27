@@ -11,7 +11,16 @@ export type OnlinePaymentProvider = Extract<PaymentProvider, 'KKIAPAY' | 'STRIPE
 export type OrderStatus = 'INIT' | 'PENDING' | 'PAID' | 'REFUND' | 'CANCELLED' | 'EXPIRED';
 export type UserTicketStatus = 'UNVERIFIED' | 'VERIFIED' | 'REVOKED' | 'USED';
 
-export const SHARE_PLATFORMS = ['LINK', 'WHATSAPP', 'TWITTER', 'FACEBOOK', 'LINKEDIN', 'TELEGRAM', 'INSTAGRAM', 'EMAIL'] as const;
+export const SHARE_PLATFORMS = [
+    'LINK',
+    'WHATSAPP',
+    'TWITTER',
+    'FACEBOOK',
+    'LINKEDIN',
+    'TELEGRAM',
+    'INSTAGRAM',
+    'EMAIL',
+] as const;
 export type SharePlatform = (typeof SHARE_PLATFORMS)[number];
 
 /** Statuses an order never leaves: stop polling once it reaches one. */
