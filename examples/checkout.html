@@ -75,9 +75,13 @@
                     }
                     const order = await sp.orders.create({ buyer: { email }, ...cart.toOrderItems() });
                     status('Waiting for payment…');
-                    await StakPass.checkout(sp, order.id, { provider: 'KKIAPAY', buyer: { email } });
+                    const result = await StakPass.checkout(sp, order.id, { provider: 'KKIAPAY', buyer: { email } });
+                    if (result.status !== 'PAID') {
+                        status(`Order ${result.status.toLowerCase()}: your tickets were not sold.`);
+                        return;
+                    }
                     const issued = await sp.orders.waitForTickets(order.id);
-                    status(`Paid. Ticket codes: ${issued.map((ticket) => ticket.code).join(', ')}`);
+                    status(`Paid. Ticket codes: ${issued.map((ticket) => ticket.shortCode).join(', ')}`);
                 } catch (error) {
                     status(`${error.code ?? 'ERROR'}: ${error.message}`);
                 }

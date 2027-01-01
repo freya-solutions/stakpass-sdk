@@ -1,8 +1,8 @@
 # AGENTS.md
 
 `@stakpass/sdk`: the TypeScript client organizers use to sell StakPass event tickets from their own website or server, published on npm. It calls the
-StakPass partner API with a publishable key in a web page or a secret key on a server. Usage is in [README.md](README.md), the contribution rules in
-[CONTRIBUTING.md](CONTRIBUTING.md).
+StakPass partner API with a publishable key in a web page or a secret key on a server. The full usage is in the products documentation at
+<https://stakpass.com/en/products/sdk/javascript>, a quickstart in [README.md](README.md), the contribution rules in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 - Before any work, run git fetch and warn the user if the remote branch has commits the local one lacks.
 - When asked to commit, commit straight to `main`, with no feature branch and no PR, unless told otherwise. Commit messages follow Conventional Commits.

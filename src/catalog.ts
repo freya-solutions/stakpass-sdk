@@ -57,7 +57,7 @@ export class AttendeeFormFieldsResource {
 
     /**
      * Active questions of the event, in the organizer's order. Empty when the event has no form.
-     * Needs the PRO plan, otherwise 403 `PLAN_FEATURE_UNAVAILABLE` (see `details`: `currentPlanType`,
+     * Needs the PRO or CUSTOM plan, otherwise 403 `PLAN_FEATURE_UNAVAILABLE` (see `data`: `currentPlanType`,
      * `requiredPlans`, `upgradeUrl`).
      */
     list(options: CallOptions = {}) {
