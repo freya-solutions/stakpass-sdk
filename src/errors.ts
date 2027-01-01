@@ -29,7 +29,8 @@ export interface FreeTicketClaim {
     ticketId: string;
     orderId: string;
     orderStatus: string;
-    userTicketId: string;
+    /** `null` until the existing order has an issued ticket. */
+    userTicketId: string | null;
 }
 
 /** One rule a field of a `VALIDATION_ERROR` failed; `field` is dotted through nested objects and arrays (`buyer.email`). */
@@ -87,7 +88,7 @@ export function freeTicketClaim(error: unknown): FreeTicketClaim | undefined {
         typeof ticketId !== 'string' ||
         typeof orderId !== 'string' ||
         typeof orderStatus !== 'string' ||
-        typeof userTicketId !== 'string'
+        (typeof userTicketId !== 'string' && userTicketId !== null)
     ) {
         return undefined;
     }

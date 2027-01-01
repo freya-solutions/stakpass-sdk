@@ -39,6 +39,18 @@ describe('orders with a secret key', () => {
         expect(freeTicketClaim(new Error('x'))).toBeUndefined();
     });
 
+    it('exposes a claim whose order has no issued ticket yet', async () => {
+        const claim = { ticketId: 't1', orderId: 'o1', orderStatus: 'INIT', userTicketId: null };
+        const { fetch } = fakeFetch({
+            status: 409,
+            body: { message: 'FREE_TICKET_ALREADY_CLAIMED', ...claim },
+        });
+        const sp = StakPass.init({ secretKey: SECRET, fetch, ...quiet });
+        expect(freeTicketClaim(await rejectionOf(sp.orders.create({ buyer })))).toStrictEqual(
+            claim,
+        );
+    });
+
     it('sends the language inside the buyer', async () => {
         const { fetch, calls } = fakeFetch({ status: 201, body: ORDER });
         const sp = StakPass.init({ secretKey: SECRET, fetch, ...quiet });
